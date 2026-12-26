@@ -1,0 +1,25 @@
+// Penyimpanan: database artifact + aset; bila tidak ada, IndexedDB di perangkat
+const wait=(p,ms)=>Promise.race([p,new Promise(ok=>setTimeout(()=>ok(null),ms))]);
+const esc=e=>e?.message||String(e);
+export const store={mode:'lokal',items:new Map(),outfits:new Map(),prefs:{},subs:new Set(),urls:new Map(),
+ on(f){this.subs.add(f)},emit(){this.subs.forEach(f=>f())},
+ async init(){const c=self.claude;if(c?.use){const[db,as]=await Promise.all([wait(c.use('db').catch(()=>null),12000),wait(c.use('assets').catch(()=>null),12000)]);if(db){this.db=db;this.as=as;this.mode=as?'awan':'baca';await this.live();return}}
+  try{this.idb=await new Promise((ok,no)=>{const r=indexedDB.open('fashion-repository-ymd',1);r.onupgradeneeded=()=>{for(const n of['items','outfits','kv','img'])r.result.createObjectStore(n)};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});for(const n of['items','outfits'])for(const v of await this.q(n,'readonly',s=>s.getAll()))this[n].set(v.id,v);this.prefs=await this.q('kv','readonly',s=>s.get('prefs'))||{}}catch(e){this.mode='sementara';this.mem=new Map()}this.emit()},
+ q(n,m,f){return new Promise((ok,no)=>{const t=this.idb.transaction(n,m),r=f(t.objectStore(n));t.oncomplete=()=>ok(r?.result);t.onerror=()=>no(t.error)})},
+ live(){const one=n=>new Promise(ok=>{let first=true;const done=()=>{if(first){first=false;ok()}};setTimeout(done,10000);try{this.db.collection(n).onSnapshot(s=>{this[n]=new Map(s.docs.map(d=>[d.id??d.data().id,{...d.data()}]));this.emit();done()},e=>{console.warn(n,esc(e));done()})}catch(e){console.warn(e);done()}});const p=this.db.doc('prefs/main').get().then(s=>{if(s.exists)this.prefs={...s.data()}}).catch(()=>{});return Promise.all([one('items'),one('outfits'),wait(p,8000)])},
+ // data pribadi (wajah, ukuran tubuh): hanya pemilik akun yang bisa membuka
+ async priv(){return this.pv??=(async()=>{if(this.db)try{const u=await wait(self.claude.use('user').catch(()=>null),12000),id=u&&await u.id();if(id)return'data/users/'+id}catch(e){console.warn(esc(e))}return null})()},
+ async local(){if(this.idb)return this.idb;return this.idl??=new Promise((ok,no)=>{const r=indexedDB.open('fashion-repository-ymd',1);r.onupgradeneeded=()=>{for(const n of['items','outfits','kv','img'])r.result.createObjectStore(n)};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}).catch(()=>null)},
+ async kv(m,f){const d=await this.local();if(!d)return;return new Promise((ok,no)=>{const t=d.transaction('kv',m),r=f(t.objectStore('kv'));t.oncomplete=()=>ok(r?.result);t.onerror=()=>no(t.error)})},
+ async myGet(k){const p=await this.priv();if(p)try{const a=await wait(this.db.doc(`${p}/${k}`).get(),10000);if(a?.exists)return a.data()}catch(e){console.warn(esc(e))}return(await this.kv('readonly',s=>s.get('saya:'+k)).catch(()=>null))||null},
+ async mySet(k,v){v=this.clean(v);const p=await this.priv();if(p)try{await this.db.doc(`${p}/${k}`).set(v);return'akun'}catch(e){console.warn(esc(e))}await this.kv('readwrite',s=>s.put(v,'saya:'+k));return'perangkat'},
+ async myDel(k){const p=await this.priv();if(p)await this.db.doc(`${p}/${k}`).delete().catch(()=>{});await this.kv('readwrite',s=>s.delete('saya:'+k)).catch(()=>{})},
+ clean(o){return JSON.parse(JSON.stringify(o))},
+ async save(n,o){o=this.clean({...o,updated:Date.now()});if(this.db)await this.db.doc(`${n}/${o.id}`).set(o);else if(this.idb)await this.q(n,'readwrite',s=>s.put(o,o.id));this[n].set(o.id,o);this.emit();return o},
+ async del(n,id){const o=this[n].get(id);if(this.db)await this.db.doc(`${n}/${id}`).delete();else if(this.idb)await this.q(n,'readwrite',s=>s.delete(id));this[n].delete(id);for(const k of['photo','cut','thumb','photoB','cutB','thumbB'])if(o?.[k])this.delImg(o[k]);this.emit()},
+ async pref(o){Object.assign(this.prefs,o);const p=this.clean(this.prefs);try{if(this.db)await this.db.doc('prefs/main').set(p);else if(this.idb)await this.q('kv','readwrite',s=>s.put(p,'prefs'))}catch(e){console.warn(esc(e))}},
+ async putImg(b){if(this.db){if(!this.as)throw Error('Akun ini hanya bisa melihat, belum bisa menyimpan foto.');const r=await this.as.upload(b);this.urls.set(r.id,Promise.resolve(r.url||'/_blob/'+r.id));return r.id}const id='f'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);if(this.idb)await this.q('img','readwrite',s=>s.put(b,id));else this.mem.set(id,b);this.urls.set(id,Promise.resolve(URL.createObjectURL(b)));return id},
+ url(id){if(!id)return Promise.resolve('');if(!this.urls.has(id))this.urls.set(id,this.db?Promise.resolve('/_blob/'+id):(async()=>{const b=this.idb?await this.q('img','readonly',s=>s.get(id)):this.mem?.get(id);return b?URL.createObjectURL(b):''})());return this.urls.get(id)},
+ async delImg(id){try{if(this.db)await this.as?.delete(id);else if(this.idb)await this.q('img','readwrite',s=>s.delete(id))}catch{}this.urls.delete(id)},
+ async img(id){let u=await this.url(id);if(!u)throw Error('Foto tidak ditemukan');if(this.db)try{const r=await fetch(u);if(r.ok)u=URL.createObjectURL(await r.blob())}catch{}return new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(Error('Foto tidak termuat'));i.src=u})},
+};

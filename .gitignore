@@ -1,0 +1,9 @@
+.DS_Store
+node_modules/
+_site/
+.ref/
+.work/
+tests/hasil/
+__pycache__/
+*.so
+node_modules

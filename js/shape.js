@@ -1,0 +1,9 @@
+// Bentuk tubuh: kisi geseran 3 cm yang sama dipakai badan, pakaian, dan rambut
+const c={};export const loadShape=g=>c[g]??=(async()=>{const r=await fetch(`h/body_${g}.json`);if(!r.ok)throw Error('Data ukuran tubuh tidak termuat');const j=await r.json(),b=Uint8Array.from(atob(j.z),x=>x.charCodeAt(0)),u=new Int8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()),[X,Y,Z]=j.n,s=X*Y*Z*3,F={};let i=0;for(const k in j.f)F[k]={k:j.f[k],d:u.subarray(i*s,++i*s)};return{...j,F}})().catch(e=>{delete c[g];throw e});
+export const DEF={m:{h:172,kg:68,bahu:0,dada:0,perut:0,pinggul:0,kaki:0,otot:0},f:{h:160,kg:53,bahu:0,dada:0,perut:0,pinggul:0,kaki:0,otot:0}};
+const lerp=(T,x,a,b)=>{let i=0;while(i<T.length-2&&x>T[i+1][a])i++;const p=T[i],q=T[i+1],t=(x-p[a])/(q[a]-p[a]);return p[b]+(q[b]-p[b])*t};
+// ukuran -> bobot tiap medan + skala tinggi
+export function solve(S,p){const s=p.h/(S.top*100),w=Math.max(-1.7,Math.min(4,lerp(S.kg,p.kg/s**3,1,0))),e=Math.max(0,w-1);return{s,w,k:{berat:Math.max(0,w),kurus:Math.max(0,-w),otot:p.otot*.8,bahu:p.bahu*.6,dada:p.dada*.8+.15*e,perut:p.perut*.9+.35*e,pinggul:p.pinggul*.9+.12*e,kaki:p.kaki*.45}}}
+export function warp(S,q){const[X,Y,Z]=S.n,L=X*Y*Z,G=new Float32Array(L*3);let any=false;for(const k in q.k){const a=q.k[k];if(Math.abs(a)<1e-4)continue;any=true;const f=S.F[k],m=a*f.k,d=f.d;for(let i=0;i<L*3;i++)G[i]+=d[i]*m}const h=1/S.h,[x0,y0,z0]=S.lo,cl=(v,n)=>v<0?0:v>n-1.001?n-1.001:v;
+ const at=(x,y,z,o)=>{const sg=x<0?-1:1,a=cl((x*sg-x0)*h,X),b=cl((y-y0)*h,Y),c=cl((z-z0)*h,Z),i=a|0,j=b|0,k=c|0,u=a-i,v=b-j,w=c-k,p=(i*Y+j)*Z+k,q=p+Z,r=p+Y*Z,t=r+Z;for(let e=0;e<3;e++){const B=e*L,g=(m)=>G[B+m]*(1-w)+G[B+m+1]*w;o[e]=(g(p)*(1-v)+g(q)*v)*(1-u)+(g(r)*(1-v)+g(t)*v)*u}o[0]*=sg;return o};
+ return{at,any,...q}}

@@ -1,0 +1,29 @@
+# Third-party notices
+
+Full licence texts are in `licenses/`.
+
+| Component | Where | Licence |
+| --- | --- | --- |
+| three.js r180, Copyright 2010-2025 Three.js Authors | `lib/three.*.js` | MIT, `three-MIT.txt` |
+| TensorFlow.js, Copyright 2024 Google LLC | `lib/tf.min.js` | Apache-2.0, `Apache-2.0.txt` |
+| Archivo, Copyright 2020 The Archivo Project Authors | `lib/archivo.woff2` | SIL OFL 1.1, `archivo-OFL-1.1.txt` |
+| Microsoft Rocketbox avatars, Copyright 2020 Microsoft | faces, hair and lashes in `h/`, renders in `tests/foto/swafoto-*.jpg` | MIT, `microsoft-rocketbox-MIT.txt` |
+| MakeHuman base mesh and targets | bodies in `m/body_*.json`, body shape grids `h/body_*.json`; garments are cut from and fitted to these bodies | CC0 1.0, `makehuman-CC0-1.0.txt` |
+| BlazeFace and Face Mesh, MediaPipe (Google) | `face/` | Apache-2.0, `Apache-2.0.txt` |
+| Human by Vladimir Mandic, the packaging the two face models were taken from | `face/` | MIT, `human-MIT.txt` |
+| U²-Net (small version, U²-Net-P) by Xuebin Qin et al. | `seg.json` | Apache-2.0, `Apache-2.0.txt` |
+
+## Changes made
+
+- Rocketbox: heads were reshaped to join the MakeHuman neck, textures were rebaked to a new layout and evened in tone, and hair was rebuilt into a thicker shell with strand cards.
+- MakeHuman: the two bodies were posed, reduced to the parts the app draws, and given new texture coordinates.
+- U²-Net-P, BlazeFace and Face Mesh: weights were converted to a compact JSON form. They were not retrained.
+
+## Design rules read from
+
+No source code from these is included.
+
+- Hallmark (nutlope/hallmark, MIT)
+- unslop (heydamir/unslop, CC BY 4.0, credit Damir Sokolovsky)
+- Astryx (meta/astryx, MIT), Hairline (lucasmarkes/hairline, MIT), 21st.dev
+- Arc (uiarc.dev), beUI (beui.dev), Bencho (bencho.dev)
