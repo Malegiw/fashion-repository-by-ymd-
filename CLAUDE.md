@@ -8,7 +8,7 @@ Pemilik repo: Yan, akun GitHub `Malegiw`. Laporan ke user singkat dan dalam baha
 2. Edit berkas di akar repo. Situs ini statis, tanpa build. Jangan menambah pemuatan dari CDN.
 3. Jalankan `node scripts/check.mjs`. Untuk perubahan alur, jalankan juga `tests/lemari.mjs` dan `tests/avatar.mjs`.
 4. Lihat hasilnya di desktop dan lebar 390px.
-5. Commit ke `main` dengan pesan jelas dalam bahasa Indonesia, lalu push.
+5. Commit ke `main` dengan pesan jelas dalam bahasa Indonesia, lalu push. GitHub Actions mengecek dan men-deploy ke https://malegiw.github.io/fashion-repository-by-ymd-/.
 6. Perbarui artifact yang sama dengan berkas situs saja: `index.html`, `js`, `lib`, `h`, `m`, `t`, `w`, `face`, `seg.json`. Folder `tests`, `tools`, `scripts` dan berkas `.md` tidak ikut.
 
 Kapabilitas artifact: `assets`, `db`, `downloads`, `sample` dengan gambar, `ui`, `user`. Jangan dihapus.

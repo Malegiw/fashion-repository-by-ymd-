@@ -19,15 +19,13 @@ Lemari pakaian dari foto dengan ruang ganti 3D. Foto baju, celana, rok, dress, s
 | --- | --- |
 | Artifact di Claude (penyimpanan di akun, isi data otomatis dari foto) | https://claude.ai/artifact/FLH7fsEoKc7fR5wWRD2XjB |
 | Lokal | `python3 -m http.server 8080`, lalu buka http://localhost:8080 |
-| GitHub Pages | belum aktif, lihat di bawah |
+| GitHub Pages | https://malegiw.github.io/fashion-repository-by-ymd-/ |
 
 App memakai modul JavaScript, jadi `index.html` harus dibuka lewat server seperti di atas, bukan klik dua kali dari folder. Tidak ada proses build dan tidak ada unduhan dari luar: semua pustaka dan model sudah ada di repo.
 
 Di luar Claude, tombol isi otomatis nama dan kategori dari foto tidak muncul, dan lemari tersimpan di browser yang dipakai saja.
 
-### Mengaktifkan GitHub Pages
-
-Buka Settings, Pages, lalu pilih Source: GitHub Actions. Setelah itu setiap push ke `main` ikut di-deploy. Untuk akun GitHub gratis, Pages hanya tersedia kalau repo ini publik.
+Setiap push ke `main` dicek lalu di-deploy ke GitHub Pages oleh GitHub Actions. Lemari di Pages terpisah dari lemari di artifact Claude.
 
 ## Struktur
 
