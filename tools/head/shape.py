@@ -29,7 +29,9 @@ for g in('male','female'):
         return d
     mb={'averagemuscle':.9,'maxmuscle':.1} if gk=='m' else {'averagemuscle':1.}
     F_={'berat':macro(mb,{'maxweight':1.})-base,'kurus':macro({'averagemuscle':.75,'minmuscle':.25} if gk=='m' else {'averagemuscle':.7,'minmuscle':.3},{'minweight':1.})-base,'otot':macro({'maxmuscle':1.},wt)-base,
-        'bahu':T(('measure/measure-shoulder-dist-incr',1.)),'dada':T(('measure/measure-bust-circ-incr',1.)),'perut':T(('measure/measure-waist-circ-incr',1.),('stomach/stomach-tone-decr',.8)),'pinggul':T(('measure/measure-hips-circ-incr',1.),('measure/measure-thigh-circ-incr',.5)),'kaki':T(('measure/measure-upperleg-height-incr',.6),('measure/measure-lowerleg-height-incr',.6))}
+        'bahu':T(('measure/measure-shoulder-dist-incr',1.)),'dada':T(('torso/torso-scale-depth-incr',1.6),('torso/torso-scale-horiz-incr',.8),('torso/torso-muscle-pectoral-decr',.3)) if gk=='m' else T(('measure/measure-bust-circ-incr',1.)),'perut':T(('measure/measure-waist-circ-incr',1.),('stomach/stomach-tone-decr',.8)),'pinggul':T(('measure/measure-hips-circ-incr',1.),('measure/measure-thigh-circ-incr',.5)),'kaki':T(('measure/measure-upperleg-height-incr',.6),('measure/measure-lowerleg-height-incr',.6))}
+    # pria: berat badan tidak menambah tonjolan di dada
+    if gk=='m': F_['berat']=F_['berat']+T(('torso/torso-muscle-pectoral-decr',.6))
     tag=np.array(b.G); use=[f for f,q in zip(b.F,b.G) if q in('body','helper-tights','helper-skirt')]; ids=np.unique(np.concatenate([np.array(f) for f in use])); bf=tri([f for f,q in zip(b.F,b.G) if q=='body'])
     # simpul kisi
     P0=X0[ids]; out=dict(h=H,lo=LO.tolist(),n=N.tolist(),top=float(X0[b.body_ids][:,1].max()),f={}); print(g,'tinggi',X0[b.body_ids][:,1].max(),'volume liter',vol(b.V,bf)*1e3)

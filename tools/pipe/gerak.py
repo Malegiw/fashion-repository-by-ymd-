@@ -36,6 +36,10 @@ def clip(f,g,J,fps,loop):
     # arah hadap dan geser dibuat berpusat; jalan di tempat
     yaw=np.unwrap(np.arctan2(q['hips'].as_matrix()[:,0,2],q['hips'].as_matrix()[:,2,2])).mean(); q['hips']=Ro.from_euler('y',-yaw)*q['hips']; X=X@Ro.from_euler('y',-yaw).as_matrix().T; x=X[:,0]-np.polyval(np.polyfit(np.arange(len(X)),X[:,0],1),np.arange(len(X)))
     E={k:np.unwrap(v.as_euler('XYZ'),axis=0) for k,v in q.items()} # sama dengan urutan Euler three.js
+    # condong rata-rata badan dibatasi supaya baju tidak menggantung dari dada
+    for k,v in(('spine',1.5),('chest',1.)): E[k][:,0]+=np.radians(v)-E[k][:,0].mean()
+    E['hips'][:,0]+=np.radians(-1.)-E['hips'][:,0].mean() if loop else 0
+    E['neck'][:,0]+=np.radians(1.)-E['neck'][:,0].mean(); E['head'][:,0]+=np.radians(0.)-E['head'][:,0].mean()
     if not loop: # sambungkan ujung ke awal
         n=len(ks); m=min(int(fps*1.2),n//4); w=(np.arange(m)/m)[:,None]; w=w*w*(3-2*w)
         for k in E: E[k][:m]=E[k][n-m:]*(1-w)+E[k][:m]*w; E[k]=E[k][:n-m]

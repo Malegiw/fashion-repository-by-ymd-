@@ -22,15 +22,18 @@ def target(name):
         a=l.split(); i.append(int(a[0])); d.append([float(x) for x in a[1:4]])
     return np.array(i,int),np.array(d).reshape(-1,3)
 # campuran target dari proporsi.py: rata-rata orang Indonesia, 170 cm / 63 kg dan 157 cm / 51 kg
-INDO={'male':{'otot':.38,'ideal':.146,'bahu':.9,'lengan':.127,'delt':.2,'hasta':-.358,'perg':-.795,'dada':-.52,'v':.662,'dorsi':-.146,'pek':-.369,'perut':.048,'pinggul':.202,'paha':-.11,'lutut':-.649,'betis':.337,'kaki':.051,'tkaki':.182,'tbadan':.2},
+INDO={'male':{'otot':.432,'ideal':.234,'bahu':1.419,'lengan':.082,'delt':.003,'hasta':-.379,'perg':-.823,'v':-.006,'dorsi':-.206,'pek':1.207,'perut':.254,'pinggul':.224,'paha':-.137,'lutut':-.69,'betis':.341,'kaki':.059,'tkaki':.14,'tbadan':.411,'tebal':1.066,'lebar':-.146,'buncit':.216,'maju':.006},
  'female':{'otot':.032,'ideal':-.163,'bahu':1.122,'lengan':-.204,'delt':1.227,'hasta':-.299,'perg':-1.102,'dada':-.682,'v':-.132,'dorsi':-.242,'pek':-.487,'perut':-.874,'pinggul':-.237,'paha':-.501,'lutut':-.472,'betis':-.069,'kaki':-.348,'tkaki':.522,'tbadan':.3}}
 def campuran(g):
     LR=lambda n:[(f'armslegs/{s}-{n}',1) for s in 'lr']; M=lambda n,*a:[(f'measure/measure-{n}',1)]+[(f'measure/measure-{x}',1) for x in a]
-    return {'otot':[(f'macrodetails/universal-{g}-young-minmuscle-averageweight',1),(f'macrodetails/universal-{g}-young-maxmuscle-averageweight',-1)],
+    q={'otot':[(f'macrodetails/universal-{g}-young-minmuscle-averageweight',1),(f'macrodetails/universal-{g}-young-maxmuscle-averageweight',-1)],
      'ideal':[(f'macrodetails/proportions/{g}-young-averagemuscle-averageweight-idealproportions',-1)],
      'bahu':M('shoulder-dist-decr'),'lengan':M('upperarm-circ-decr'),'delt':LR('upperarm-shoulder-muscle-decr'),'hasta':LR('lowerarm-muscle-decr')+LR('lowerarm-fat-decr'),'perg':M('wrist-circ-decr'),
      'dada':M('bust-circ-decr'),'v':[('torso/torso-vshape-decr',1)],'dorsi':[('torso/torso-muscle-dorsi-decr',1)],'pek':[('torso/torso-muscle-pectoral-decr',1)],'perut':M('waist-circ-decr'),'pinggul':M('hips-circ-decr'),
      'paha':M('thigh-circ-decr'),'lutut':M('knee-circ-decr'),'betis':M('calf-circ-decr'),'kaki':M('ankle-circ-decr'),'tkaki':M('upperleg-height-decr','lowerleg-height-decr'),'tbadan':M('napetowaist-dist-decr')}
+    # pria: lingkar dada datang dari tebal dan lebar tubuh. Target bust membuat dua tonjolan di dada depan
+    if g=='male': del q['dada']; q.update(tebal=[('torso/torso-scale-depth-decr',-1)],lebar=[('torso/torso-scale-horiz-decr',-1)],buncit=[('stomach/stomach-tone-decr',1)],maju=[('stomach/stomach-pregnant-incr',1)])
+    return q
 def tubuh(V,F,G,sk,gender,mix=None):
     """badan jadi proporsi Indonesia; kepala dan leher atas tetap di tempat supaya wajah dan rambut cocok"""
     ids=np.unique(np.concatenate([np.array(f) for f,q in zip(F,G) if q=='body'])); U=V.copy(); C=campuran(gender)
