@@ -24,10 +24,26 @@ node tools/web/gambar-pakaian.mjs   # gambar kecil: t/
 
 Hasil antara masuk ke `.work` (atau `FR_WORK`). Jalankan `pakaian` sebelum `kepala`, karena langkah kepala menambah peta tekstur wajah ke badan. Kalau badan dibuat ulang, hapus `.work/orig` dulu.
 
+## Suasana
+
+```bash
+cd tools/scene
+python3 tex.py            # tekstur berulang, daun, sprite kilat dan daun gugur
+python3 kamar.py 64       # kamar pas: geometri + peta cahaya
+python3 catwalk.py 120    # aula catwalk
+python3 saring.py kamar 2 .05 && python3 saring.py catwalk 3 .09   # buang derau
+python3 toko.py           # ruang pajang di balik jendela
+python3 kota.py && python3 kota.py gambar   # bentuk butik, lalu gambar proyeksinya
+cd ../.. && node tools/web/penonton.mjs && node tools/web/gambar-tempat.mjs
+```
+
+`python3 kamar.py lihat` membuat pratinjau cepat di `.work`. Dengan dua inti prosesor, seluruh langkah butuh sekitar 45 menit.
+
 ## Isi
 
 - `pipe/`: badan (`body.py`), pola dan simulasi kain (`clothes.py`, `geo.py`, `cloth.c`), sepatu dan aksesori (`extras.py`), helai rambut (`strands.py`), kerutan (`wrinkle.py`, `wr.c`)
 - `head/`: penyesuaian kepala ke badan (`warp.py`), tekstur (`bake.py`, `pack.py`), rambut (`hairpack.py`), patokan avatar (`facekit.py`), bentuk tubuh (`shape.py`)
+- `scene/`: tekstur, kamar pas, catwalk, dan butik untuk suasana
 - `web/`: langkah yang butuh browser
 
 ## Yang sudah dicek

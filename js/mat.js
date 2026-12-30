@@ -2,6 +2,8 @@
 import * as T from 'three';
 import {cv} from './tex.js';
 const C=T.ShaderChunk;
+// sakelar tekstur dan normal map untuk semua kain dan kulit
+export const GFX={value:new T.Vector2(1,1)};
 // ---- bayangan area (PCSS)
 export const SH={n:14,b:7};
 const SF=C.shadowmap_pars_fragment;export function softShadow(n,b){SH.n=n;SH.b=b;const a=SF,i=a.indexOf('if ( frustumTest ) {')+20;
@@ -27,40 +29,40 @@ const aoF=(tint,dir)=>`#include <aomap_fragment>
 sheenSpecularIndirect*=a;
 #endif
 }`;
-const DET=`uniform sampler2D tD,tW,tG;uniform vec3 uW;`; // uW: kuat kerutan, kuat lipatan foto, kilap sablon
+const DET=`uniform sampler2D tD,tW,tG;uniform vec3 uW;uniform vec2 uGx;`; // uW: kuat kerutan, kuat lipatan foto, kilap sablon
 // kain: ayunan + pop + kerutan + detail foto
-export function cloth(mt,p,u,o={}){const bias=p.bias;p.aob??={value:-1};const D={tD:{value:o.det||N0},tW:{value:o.wr||W0},tG:{value:grain()},uW:{value:new T.Vector3(o.ws??1,1,1)}};mt.userData.D=D;const full=!!o.full&&!!mt.normalMap;
- mt.onBeforeCompile=s=>{Object.assign(s.uniforms,{uT:u.t,uTw:u.tw,uPop:p.pop,uSw:{value:new T.Vector3(...p.sway)},uAOb:p.aob,tAO:AOU.tAO},full?D:{});
-  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float uT,uTw,uPop;uniform vec3 uSw;'+AOV).replace('#include <begin_vertex>',`#include <begin_vertex>
- ${AOVM}{float w=smoothstep(uSw.x,uSw.y,position.y)*uSw.z;float a=uTw*w;float ca=cos(a),sa=sin(a);transformed.xz=vec2(ca*transformed.x+sa*transformed.z,-sa*transformed.x+ca*transformed.z);transformed.x+=sin(uT*1.3+position.y*5.+position.z*4.)*.0035*w;transformed.z+=sin(uT*1.7+position.x*7.)*.003*w;transformed+=normal*uPop*(.55+.45*sin(position.y*26.+position.x*18.));}`).replace('#include <project_vertex>',bias?`#include <project_vertex>\n{vec4 bp=projectionMatrix*vec4(mvPosition.xyz+vec3(0.,0.,${bias.toFixed(4)}),1.);gl_Position.z=bp.z/bp.w*gl_Position.w;}`:'#include <project_vertex>');
+export function cloth(mt,p,u,o={}){const bias=p.bias;if(bias)p.biasU??={value:bias};p.aob??={value:-1};const D={tD:{value:o.det||N0},tW:{value:o.wr||W0},tG:{value:grain()},uW:{value:new T.Vector3(o.ws??1,1,1)},uGx:GFX};mt.userData.D=D;const full=!!o.full&&!!mt.normalMap;
+ mt.onBeforeCompile=s=>{Object.assign(s.uniforms,{uT:u.t,uTw:u.tw,uPop:p.pop,uSw:{value:new T.Vector3(...p.sway)},uAOb:p.aob,tAO:AOU.tAO},full?D:{},bias?{uBi:p.biasU}:{},p.skirt?{uLeg:u.leg}:{});
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float uT,uTw,uPop,uBi;uniform vec3 uSw;uniform vec4 uLeg;'+AOV).replace('#include <begin_vertex>',`#include <begin_vertex>
+ ${AOVM}{float w=smoothstep(uSw.x,uSw.y,position.y)*uSw.z;float a=uTw*w;float ca=cos(a),sa=sin(a);transformed.xz=vec2(ca*transformed.x+sa*transformed.z,-sa*transformed.x+ca*transformed.z);transformed.x+=sin(uT*1.3+position.y*5.+position.z*4.)*.0035*w;transformed.z+=sin(uT*1.7+position.x*7.)*.003*w;transformed+=normal*uPop*(.55+.45*sin(position.y*26.+position.x*18.));}${p.skirt?`{float l=uLeg.x,r=uLeg.y,sd=position.x>0.?l:r,k=smoothstep(.02,.16,abs(position.x))*.55,F=max(0.,mix(max(l,r),sd,k)),B=min(0.,mix(min(l,r),sd,k)),a=mix(B,F,smoothstep(-.07,.07,position.z-uLeg.w))*smoothstep(.06,-.10,position.y-uLeg.z);float c=cos(a),s=sin(a);vec2 q=transformed.yz-uLeg.zw;transformed.yz=vec2(c*q.x+s*q.y,-s*q.x+c*q.y)+uLeg.zw;}`:''}`).replace('#include <project_vertex>',bias?`#include <project_vertex>\n{vec4 bp=projectionMatrix*vec4(mvPosition.xyz+vec3(0.,0.,uBi),1.);gl_Position.z=bp.z/bp.w*gl_Position.w;}`:'#include <project_vertex>');
   let f=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vAO;'+(full?DET:'')).replace('#include <aomap_fragment>',aoF('vec3(1.0,1.04,1.08)','.22'));
   if(full)f=f.replace('#include <map_fragment>',`#include <map_fragment>
- vec4 dt=texture2D(tD,vMapUv);vec3 gn=texture2D(tG,vNormalMapUv/${o.rep.toFixed(2)}*9.).rgb;float prn=dt.b*uW.z;diffuseColor.rgb*=1.+(gn.r-.5)*.12*(1.-prn)+(gn.g-.5)*.07*(1.-prn);`).replace('#include <normal_fragment_maps>',`
- {vec3 mapN=texture2D(normalMap,vNormalMapUv).xyz*2.-1.;mapN.xy*=normalScale*(1.-.8*prn);vec3 nb=normal;normal=normalize(tbn*mapN);mat3 t2=getTangentFrame(-vViewPosition,nb,vMapUv);
+ vec4 dt=texture2D(tD,vMapUv);vec3 gn=texture2D(tG,vNormalMapUv/${o.rep.toFixed(2)}*9.).rgb;float prn=dt.b*uW.z;diffuseColor.rgb*=1.+(gn.r-.5)*.12*(1.-prn)+(gn.g-.5)*.07*(1.-prn);diffuseColor.rgb=mix(vec3(.42),diffuseColor.rgb,uGx.x);`).replace('#include <normal_fragment_maps>',`
+ {vec3 mapN=texture2D(normalMap,vNormalMapUv).xyz*2.-1.;mapN.xy*=normalScale*(1.-.8*prn)*uGx.y;vec3 nb=normal;normal=normalize(tbn*mapN);mat3 t2=getTangentFrame(-vViewPosition,nb,vMapUv);
  #ifdef DOUBLE_SIDED
  t2[0]*=faceDirection;t2[1]*=faceDirection;
  #endif
- vec2 wv=vec2(vMapUv.x,vMapUv.y*.5);vec2 w2=(vec2(texture2D(tW,wv).r,texture2D(tW,wv+vec2(0.,.5)).r)-.502)*1.6*uW.x;vec2 d2=(dt.rg-.502)*2.*uW.y;vec2 e2=w2+d2;normal=normalize(normal+t2[0]*e2.x+t2[1]*e2.y);}`).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor+(gn.b-.5)*.10,.46,prn*.85);')+'';
+ vec2 wv=vec2(vMapUv.x,vMapUv.y*.5);vec2 w2=(vec2(texture2D(tW,wv).r,texture2D(tW,wv+vec2(0.,.5)).r)-.502)*1.6*uW.x;vec2 d2=(dt.rg-.502)*2.*uW.y;vec2 e2=(w2+d2)*uGx.y;normal=normalize(normal+t2[0]*e2.x+t2[1]*e2.y);}`).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor+(gn.b-.5)*.10,.46,prn*.85);')+'';
   if(full&&mt.sheen>0)f=f.replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\nmaterial.sheenColor*=1.-.9*prn;');
-  s.fragmentShader=f};mt.customProgramCacheKey=()=>'c'+bias+(full?'F'+o.rep.toFixed(2):'')+SH.n;return mt}
+  s.fragmentShader=f};mt.customProgramCacheKey=()=>'c'+(bias?1:0)+(p.skirt?'R':'')+(full?'F'+o.rep.toFixed(2):'')+SH.n;return mt}
 // ---- kulit
 const NOI=`float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
 let sg;export function skinTile(){if(!sg){sg=new T.TextureLoader().load('h/skin.webp');sg.wrapS=sg.wrapT=T.RepeatWrapping;sg.anisotropy=8;sg.colorSpace=T.NoColorSpace}return sg}
 const TFR=`mat3 tfr(vec3 e,vec3 n,vec2 uv){vec3 a=dFdx(e),b=dFdy(e);vec2 s=dFdx(uv),t=dFdy(uv);vec3 q=cross(b,n),r=cross(n,a),T_=q*s.x+r*t.x,B=q*s.y+r*t.y;float d=max(dot(T_,T_),dot(B,B)),k=d==0.?0.:inversesqrt(d);return mat3(T_*k,B*k,n);}`;
-export function skin(mt,p,U,o={}){p.aob??={value:-1};const hd=!!o.head;mt.onBeforeCompile=s=>{Object.assign(s.uniforms,{uAOb:p.aob,tAO:AOU.tAO,uHC:U.hc,uHK:U.hk,tK:{value:skinTile()}},hd?{tH:o.head.det,tS:o.head.spec,uTint:o.head.tint,uHR:o.head.hr}:{});if(p.pop)Object.assign(s.uniforms,{uPop:p.pop});
+export function skin(mt,p,U,o={}){p.aob??={value:-1};const hd=!!o.head;mt.onBeforeCompile=s=>{Object.assign(s.uniforms,{uAOb:p.aob,tAO:AOU.tAO,uHC:U.hc,uHK:U.hk,uGx:GFX,tK:{value:skinTile()}},hd?{tH:o.head.det,tS:o.head.spec,uTint:o.head.tint,uHR:o.head.hr}:{});if(p.pop)Object.assign(s.uniforms,{uPop:p.pop});
   s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>\n${AOV}varying vec3 vP0;${hd?'attribute vec3 sk;varying vec3 vSk;':''}`).replace('#include <begin_vertex>',`#include <begin_vertex>\n${AOVM}vP0=position;${hd?'vSk=sk;':''}`);
-  s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nvarying vec2 vAO;varying vec3 vP0;uniform vec3 uHC;uniform float uHK;uniform sampler2D tK;${hd?'varying vec3 vSk;uniform sampler2D tH,tS;uniform vec3 uTint,uHR;'+TFR:''}${NOI}`).replace('#include <lights_physical_pars_fragment>',C.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );','{float nl=dot(geometryNormal,directLight.direction);vec3 w=vec3(.34,.13,.07);vec3 d=clamp((vec3(nl)+w)/(1.+w),0.,1.);d*=d*(3.-2.*d)*.35+.65;reflectedLight.directDiffuse+=d*directLight.color*BRDF_Lambert(material.diffuseColor);}'))
+  s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nvarying vec2 vAO;varying vec3 vP0;uniform vec3 uHC;uniform float uHK;uniform vec2 uGx;uniform sampler2D tK;${hd?'varying vec3 vSk;uniform sampler2D tH,tS;uniform vec3 uTint,uHR;'+TFR:''}${NOI}`).replace('#include <lights_physical_pars_fragment>',C.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );','{float nl=dot(geometryNormal,directLight.direction);vec3 w=vec3(.34,.13,.07);vec3 d=clamp((vec3(nl)+w)/(1.+w),0.,1.);d*=d*(3.-2.*d)*.35+.65;reflectedLight.directDiffuse+=d*directLight.color*BRDF_Lambert(material.diffuseColor);}'))
   .replace('#include <map_fragment>',`
  float m1=n3(vP0*38.),m2=n3(vP0*150.),fw=length(fwidth(vP0));vec3 sk=${hd?'vSk':'vec3(0.)'};float hw=sk.z;
  {float ax=smoothstep(-.02,.02,abs(vP0.x)-.30);vec3 k1=texture2D(tK,vP0.xy*vec2(5.2,5.2)).rgb,k2=texture2D(tK,vP0.zy*5.2+.37).rgb;vec3 kn=normalize(cross(dFdx(vP0),dFdy(vP0)));vec3 kk=1.+(mix(k1,k2,smoothstep(.45,.75,abs(kn.x)))-.5)*.62;
  float L0=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(vec3(L0),diffuseColor.rgb,.90)*1.03;diffuseColor.rgb*=kk*mix(vec3(1.),vec3(1.025,.98,.96),(m1-.35)*.9);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.05,.83,.78),sk.x);}
  float sc=smoothstep(.12,.75,sk.y+(n3(vP0*420.)-.5)*.55*step(.02,sk.y)),hm=0.,sp=.25;
  ${hd?`vec3 hd=vec3(.5,.5,0.);if(hw>.001){vec3 a=texture2D(map,vMapUv).rgb;hd=texture2D(tH,vMapUv).rgb;sp=mix(.25,texture2D(tS,vMapUv).r,hw);hm=hd.b*hw;vec3 h=mix(a*uTint,uHC*clamp(dot(a,vec3(.33))/uHR.x,.35,2.6)*.9,smoothstep(.10,.75,hd.b)*uHR.y);diffuseColor.rgb=mix(diffuseColor.rgb,h,hw);}`:''}
- diffuseColor.rgb=mix(diffuseColor.rgb,uHC*.55,sc*uHK*${hd?'(1.-hm*.7)*mix(1.,smoothstep(.02,.35,hd.b),hw)':'1.'});`)
+ diffuseColor.rgb=mix(diffuseColor.rgb,uHC*.55,sc*uHK*${hd?'(1.-hm*.7)*mix(1.,smoothstep(.02,.35,hd.b),hw)':'1.'});diffuseColor.rgb=mix(vec3(.42),diffuseColor.rgb,uGx.x);`)
   .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
- ${hd?`if(hw>.001){vec2 d2=(hd.rg-.502)*2.*hw;mat3 t2=tfr(-vViewPosition,normal,vMapUv);normal=normalize(normal+t2[0]*d2.x+t2[1]*d2.y);}`:''}
- {float k=(1.-smoothstep(.00035,.0011,fw))*(1.-hw*.75);if(k>.01){vec3 q=vP0*1500.;float a=n3(q)+.6*n3(q*.45);vec3 dx=dFdx(vViewPosition),dy=dFdy(vViewPosition);float ax=dFdx(a),ay=dFdy(a);vec3 r1=cross(dy,normal),r2=cross(normal,dx);float dt=dot(dx,r1);vec3 g=sign(dt)*(ax*r1+ay*r2);normal=normalize(abs(dt)*normal-g*.00012*k);}}`)
+ ${hd?`if(hw>.001){vec2 d2=(hd.rg-.502)*2.*hw*uGx.y;mat3 t2=tfr(-vViewPosition,normal,vMapUv);normal=normalize(normal+t2[0]*d2.x+t2[1]*d2.y);}`:''}
+ {float k=(1.-smoothstep(.00035,.0011,fw))*(1.-hw*.75);if(k>.01){vec3 q=vP0*1500.;float a=n3(q)+.6*n3(q*.45);vec3 dx=dFdx(vViewPosition),dy=dFdy(vViewPosition);float ax=dFdx(a),ay=dFdy(a);vec3 r1=cross(dy,normal),r2=cross(normal,dx);float dt=dot(dx,r1);vec3 g=sign(dt)*(ax*r1+ay*r2);normal=normalize(abs(dt)*normal-g*.00012*k*uGx.y);}}`)
   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+(m2-.5)*.16+(m1-.5)*.10+max(sc*.25,hm*.12)-smoothstep(.22,.95,sp)*.24,.2,1.);`)
   .replace('#include <aomap_fragment>',aoF('vec3(.72,1.02,1.16)','.30'))};mt.customProgramCacheKey=()=>'s'+(hd?1:0)+SH.n;return mt}
 // ---- rambut foto: warna & arah helai dari foto, tepi memudar ke kulit

@@ -38,7 +38,7 @@ jobs:
       - name: Siapkan isi situs
         run: |
           mkdir -p _site
-          cp -r index.html js lib h m t w face seg.json licenses THIRD_PARTY.md _site/
+          cp -r index.html js lib h m s t w face seg.json licenses THIRD_PARTY.md _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

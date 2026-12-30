@@ -16,9 +16,11 @@ for(const f of mods){execFileSync(process.execPath,['--input-type=module','--che
 const{STARTER}=await import(at('js/data.js'));
 const thumbs=new Set(readdirSync(at('t')).map(f=>f.replace(/\.\w+$/,'')));
 for(const i of STARTER)if(!thumbs.has(i.id))fail(`gambar kecil t/${i.id} tidak ada`);
-let json=0;for(const d of['m','h','face'])for(const f of readdirSync(at(d)).filter(f=>f.endsWith('.json'))){JSON.parse(readFileSync(at(d,f),'utf8'));json++}
+let json=0;for(const d of['m','h','s','face'])for(const f of readdirSync(at(d)).filter(f=>f.endsWith('.json'))){JSON.parse(readFileSync(at(d,f),'utf8'));json++}
 for(const id of['m1','m2','m3','f1','f2','f3'])for(const s of['.webp','.json','_k.json','_t.webp'])if(!existsSync(at('h',id+s)))fail(`berkas kepala h/${id+s} tidak ada`);
 for(const f of['body_m','body_f'])if(!existsSync(at('m',f+'.json')))fail(`badan m/${f}.json tidak ada`);
+
+for(const f of['kamar.json','kamar_lm.webp','catwalk.json','catwalk_lm.webp','kota.json','kota.webp','toko.webp','orang.webp','manekin.webp','sprite.webp','daun.webp',...['studio','kamar','catwalk','kota'].map(k=>`t_${k}.webp`),...['kayu','linen','karpet','batu','lantai'].flatMap(k=>[k+'.webp',k+'_n.webp']),'plester_n.webp'])if(!existsSync(at('s',f)))fail(`berkas suasana s/${f} tidak ada`);
 
 const notice=readFileSync(at('THIRD_PARTY.md'),'utf8');
 for(const n of['three.js','TensorFlow.js','Rocketbox','MakeHuman','Archivo','MediaPipe','U²-Net','Damir Sokolovsky'])if(!notice.includes(n))fail(`THIRD_PARTY.md kehilangan: ${n}`);

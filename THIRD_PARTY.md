@@ -17,7 +17,12 @@ Full licence texts are in `licenses/`.
 
 - Rocketbox: heads were reshaped to join the MakeHuman neck, textures were rebaked to a new layout and evened in tone, and hair was rebuilt into a thicker shell with strand cards.
 - MakeHuman: the two bodies were posed, reduced to the parts the app draws, and given new texture coordinates.
+- The scenes in `s/` (fitting room, runway, boutique street) are original work, modelled and lit with Blender Cycles. Their textures are computed, not photographed. The audience and mannequins are renders of the app's own models, which use Rocketbox heads and MakeHuman bodies.
 - U²-Net-P, BlazeFace and Face Mesh: weights were converted to a compact JSON form. They were not retrained.
+
+## Data
+
+- Average body measurements: 2012 Anthropometric Survey of U.S. Army Personnel (ANSUR II), Natick technical report TR-15/007, public release. Only summary means are used.
 
 ## Design rules read from
 
