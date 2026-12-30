@@ -1,6 +1,6 @@
 import * as T from 'three';
 // Animasi rangka: siklus jalan dari sudut sendi orang berjalan, dan beberapa pose diam
-export const MOVES=[['santai','Santai'],['gaya','Bergaya'],['pinggang','Tangan di pinggang'],['langkah','Melangkah'],['jalan','Jalan']];
+export const MOVES=[['santai','Santai'],['alami','Berdiri alami'],['lihat','Melihat sekitar'],['gaya','Bergaya'],['pinggang','Tangan di pinggang'],['langkah','Melangkah'],['jalan','Jalan']];
 const D=Math.PI/180,
  // sudut sendi (derajat) tiap 10% siklus, mulai tumit menyentuh lantai
  HIP=[25,20,12,2,-7,-11,-4,12,24,28],KNEE=[4,15,13,6,4,9,32,58,48,18],ANK=[0,-5,3,7,10,3,-17,-8,0,2],
@@ -11,6 +11,11 @@ export function gait(p,{k=1,f=0}={}){const s=Math.sin(2*Math.PI*p),c=Math.cos(2*
  const roll=tl*s,yaw=tw*c;return{hips:[.02,yaw,roll],spine:[.02,-yaw*.55,-roll*.75],chest:[-.015,-yaw*1.05,-roll*.55],neck:[0,yaw*.3,roll*.15],head:[-.01,yaw*.3,roll*.15],
   legR:[h(r),-yaw,-roll+nr],shinR:[n(r),0,0],footR:[a(r),0,-nr*.6],legL:[h(l),-yaw,-roll-nr],shinL:[n(l),0,0],footL:[a(l),0,nr*.6],
   armR:[sw*(c*.95-.12),0,-.035],armL:[sw*(-c*.95-.12),0,.035],foreR:[-(16-9*c)*D,-.12,.05],foreL:[-(16+9*c)*D,.12,-.05],handR:[-.05,-.1,-.02],handL:[-.05,.1,.02]}}
+// rekaman gerak orang asli (Microsoft Rocketbox, MIT), sudah dipindah ke rangka app oleh tools/pipe/gerak.py
+let MO,mp;export const loadMo=()=>mp??=fetch('m/gerak.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{for(const k in j.c){const c=j.c[k];c.R=new Int16Array(Uint8Array.from(atob(c.r),v=>v.charCodeAt(0)).buffer);c.r=''}return MO=j}).catch(()=>{mp=null});
+export const moDur=(n,g)=>{const c=MO?.c[n+'_'+g];return c?c.n/c.fps:0};
+// u: 0..1 dalam satu putaran
+export function mocap(n,g,u){const c=MO?.c[n+'_'+g];if(!c){loadMo();return null}const N=c.n,B=MO.b.length,f=(((u%1)+1)%1)*N,i=f|0,t=f-i,k=[i-1,i,i+1,i+2].map(v=>(v+N)%N),h=(a,b,d,e)=>b+.5*t*(d-a+t*(2*a-5*b+4*d-e+t*(3*(b-d)+e-a))),o={x:h(...k.map(v=>c.x[v]))};for(let b=0;b<B;b++)o[MO.b[b]]=[0,1,2].map(a=>h(...k.map(v=>c.R[(v*B+b)*3+a]))/8000);return o}
 // IK dua ruas: pergelangan tangan tepat di titik t (sumbu badan), siku mengarah ke pole
 const V=a=>new T.Vector3(...a),E3=new T.Euler();
 export function arm(J,sd,t,pole,hand=[0,0,0]){const a=V(J['arm'+sd]),b=V(J['fore'+sd]),c=V(J['hand'+sd]),d1=b.clone().sub(a),d2=c.clone().sub(b),l1=d1.length(),l2=d2.length(),w=V(t).sub(a),L=Math.min(w.length(),(l1+l2)*.995);w.normalize();const x=(l1*l1-l2*l2+L*L)/(2*L),h=Math.sqrt(Math.max(0,l1*l1-x*x)),p=V(pole);p.addScaledVector(w,-p.dot(w)).normalize();const e=w.clone().multiplyScalar(x).addScaledVector(p,h),u1=e.clone().normalize(),u2=w.clone().multiplyScalar(L).sub(e).normalize(),qa=new T.Quaternion().setFromUnitVectors(d1.normalize(),u1),qf=new T.Quaternion().setFromUnitVectors(d2.normalize(),u2.applyQuaternion(qa.clone().invert())),eu=q=>{E3.setFromQuaternion(q);return[E3.x,E3.y,E3.z]};return{['arm'+sd]:eu(qa),['fore'+sd]:eu(qf),['hand'+sd]:hand}}

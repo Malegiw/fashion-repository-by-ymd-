@@ -52,7 +52,7 @@ class Body:
         R={}
         for S,sg in(('L',1),('R',-1)):
             u=s.H['fore'+S]-s.H['arm'+S]; f=s.H['hand'+S]-s.H['fore'+S]
-            t=np.array([sg*np.cos(np.radians(47)),-np.sin(np.radians(47)),0.0])
+            t=np.array([sg*np.cos(np.radians(56)),-np.sin(np.radians(56)),0.0])
             A=rot(u,t); R['arm'+S]=A
             R['fore'+S]=rot(A@f,t) ; R['fore'+S]=A.T@R['fore'+S]@A
             l=s.H['shin'+S]-s.H['leg'+S]; k=s.H['foot'+S]-s.H['shin'+S]
@@ -69,7 +69,7 @@ class Body:
             C=rot(A@f,t2); 
             c0=ry(0); R['clav'+S]=np.eye(3); R['arm'+S]=A; R['fore'+S]=A.T@C@A
             l=s.H['shin'+S]-s.H['leg'+S]; k=s.H['foot'+S]-s.H['shin'+S]
-            w=np.radians(2.6 if male else 1.2)
+            w=np.radians(getattr(s,'buka',1.7 if male else 1.0))
             tl=np.array([sg*np.sin(w),-np.cos(w),.012]); B=rot(l,tl); R['leg'+S]=B
             D=rot(B@k,np.array([sg*np.sin(w),-np.cos(w),-.02])); R['shin'+S]=B.T@D@B
             Q=ry(sg*(9 if male else 7)); X=D@B; R['foot'+S]=X.T@Q  # foot world = Q (flat on floor)

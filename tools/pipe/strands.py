@@ -30,8 +30,27 @@ class Surf:
     def __init__(s,V,F): s.V=V;s.F=F.astype(np.int64); a=np.cross(V[F[:,1]]-V[F[:,0]],V[F[:,2]]-V[F[:,0]]); n=np.zeros_like(V); [np.add.at(n,F[:,i],a) for i in range(3)]; s.N=nz(n)
     def proj(s,P):
         d,f,c=igl.point_mesh_squared_distance(P,s.V,s.F); T=s.V[s.F[f]]; b=np.asarray(igl.barycentric_coordinates(np.ascontiguousarray(c),np.ascontiguousarray(T[:,0]),np.ascontiguousarray(T[:,1]),np.ascontiguousarray(T[:,2]))); return c,nz((s.N[s.F[f]]*b[:,:,None]).sum(1)),np.sqrt(d)
-def run(g):
-    m=g=='m'; fc=pickle.load(open(f'{WORK}/face_{g}.pkl','rb')); e=np.array(fc['face']['eyes']); ey=e[0,1]; T=fc['T']; H=T-ey; zz=fc['zz']; zc=(zz[0]+zz[1])/2-.005
+def kepala(g): # tanpa hasil lash0.py: patokan kepala dari berkas badan
+    b=load('body_'+g); f=b['m']['face']; e=f['eyes'][0]; X=b['pos'][:b['idx'][:b['m']['groups'][0][2]//3].max()+1]; q=X[X[:,1]>e[1]-.02]; return dict(face=f,T=f['top'],zz=(q[:,2].min(),q[:,2].max()))
+def pendek(sk,ey,H,zc,T):
+    """samping pendek menipis, atas 5 cm disapu ke kiri pemakai: tiap helai tumbuh langsung dari kulit kepala"""
+    rng=np.random.default_rng(11); K=6; q,_=smp(sk.V,sk.F[(sk.V[sk.F].mean(1)[:,1]>ey-.09)],240000,rng); c,N,_=sk.proj(q); x,y,z=q.T; ax=np.abs(x); d=z-zc; j=noise3(q,170,3)*.0022+rng.normal(size=len(q))*.0011
+    garis=ey+.0815-.010*ss(.030,.056,ax)+j # garis dahi
+    depan=y>garis; samping=d<.036+.031*ss(ey+.005,ey+.078,y)+j*.9; bawah=np.where(d>.021,ey-.014,np.where(d>-.024,ey+.018,np.interp(-d,[.024,.045,.075],[ey-.022,ey-.052,ey-.062])))+j*1.4
+    telinga=((d>-.024)&(d<.021)&(y<ey+.018)&(ax>.060))|(ax>.0785); ok=(depan|samping)&(y>bawah)&~telinga
+    q,N=q[ok],N[ok]; x,y,z=q.T; ax=np.abs(x); d=z-zc; h=(y-ey)/H; atas=ss(.36,.66,N[:,1]+.10*ss(0,.06,d)+.03*noise3(q,60,5)); tipis=ss(ey-.055,ey+.055,y-.030*ss(0,-.06,d)*0)
+    peluang=np.where(atas>.35,.62,.17+.55*tipis); k=rng.random(len(q))<peluang; q,N,atas,tipis,d,h=[a[k] for a in(q,N,atas,tipis,d,h)]
+    n1=np.where(atas>.35)[0][:9000]; n2=np.where(atas<=.35)[0][:12500]; i=np.r_[n1,n2]; q,N,atas,tipis,d,h=[a[i] for a in(q,N,atas,tipis,d,h)]; n=len(q); x=q[:,0]
+    L=.0022+.0062*tipis+atas*(.034+.014*ss(-.05,.05,d))*(.70+.45*rng.random(n)); vol=.0012+.0022*tipis+atas*(.0085+.0095*ss(-.03,.055,d)+.0045*ss(-.03,.045,x))*(.25+.85*rng.random(n))
+    klp=np.stack([noise3(q,55,a) for a in(21,22,23)],1); hl=rng.normal(size=(n,3)); o=np.ones(n)
+    arah=np.stack([1.0*o,.10*o,-.42*o+.55*ss(.035,.075,d)*ss(.02,-.045,x)],1)*atas[:,None]+np.stack([0*o,-.9*o,-.55*o],1)*(1-atas)[:,None]+klp*(.10+.20*atas)[:,None]+hl*(.05+.05*atas)[:,None]
+    P=np.zeros((n,K,3)); P[:,0]=q-N*.0006; p=q.copy(); t=np.linspace(0,1,K)
+    for a in range(1,K):
+        for _ in range(2): c,Nn,_d=sk.proj(p); v=nz(arah-(arah*Nn).sum(1,keepdims=True)*Nn); p=p+v*(L*(.80 if a>1 else .45)/(K-1)/2)[:,None]
+        c,Nn,_d=sk.proj(p); p=c; angkat=vol*(1-(1-t[a])**2.1)*(1-.22*atas*ss(.65,1,t[a]))+.0006; P[:,a]=c+Nn*angkat[:,None]+hl*(.0008+.0022*atas*t[a]**2)[:,None]
+    W=np.where(atas>.35,.98,.62)*(.7+.6*rng.random(n)); dl=np.clip(1-vol/np.maximum(vol.max(),1e-6)*1.1,0,1)*atas+.25*(1-atas); print('  pendek',len(n1),len(n2)); return P,W,np.stack([rng.random(n),dl],1)
+def run(g,only=None):
+    m=g=='m'; p_=f'{WORK}/face_{g}.pkl'; fc=pickle.load(open(p_,'rb')) if os.path.exists(p_) else kepala(g); e=np.array(fc['face']['eyes']); ey=e[0,1]; T=fc['T']; H=T-ey; zz=fc['zz']; zc=(zz[0]+zz[1])/2-.005
     B=load('body_'+g); sk=Surf(B['pos'].astype(float),B['idx'][:B['m']['groups'][0][2]//3]); q=sk.V[:,1]>ey-.16; f=sk.F[q[sk.F].all(1)]; u,inv=np.unique(f,return_inverse=True); sk=Surf(sk.V[u],inv.reshape(-1,3))
     up=np.array([0,1.,0])
     def flow(name,X):
@@ -44,6 +63,8 @@ def run(g):
             c=np.array([0,ey+.045,zz[0]-.022]); isb=np.linalg.norm((X-c)*[1,1,1.3],axis=1)<.050; v=nz(c+np.array([0,0,.03])-X)+.06*np.stack([noise3(X,60,1),noise3(X,60,2),noise3(X,60,3)],1); r=X-c; sw=np.cross(np.array([.25,.15,1.]),r); return np.where(isb[:,None],nz(sw)+.12*nz(r),v)
         top=np.maximum(ss(.55,.95,h),ss(.062,.030,np.abs(x))*ss(.015,.05,z-zc)*ss(.2,.4,h))[:,None]; t=np.stack([s*1.,-.42*o,-.34*o],1); dn=np.stack([.05*noise3(X*[1,.4,1],50,1),-1.*o,.05*noise3(X*[1,.4,1],50,2)],1); return t*top+dn*(1-top)
     cfg={'m':{'hair1':(8200,7,.058,1.1,.0030),'hair2':(27000,3,.0105,.50,.0014),'hair3':(8200,8,.052,1.15,.0035)},'f':{'hair1':(6200,11,.26,1.35,.0030),'hair2':(6800,8,.095,1.1,.0018),'hair3':(6600,9,.15,1.3,.0032)}}[g]
+    if m and (not only or 'hair4' in only): P,W,RR=pendek(sk,ey,H,zc,T); save('s_hair4_m',P,W,RR,dict(kind='hair'))
+    if only: return
     for hn,(n,K,Ln,wd,dep) in cfg.items():
         name=f'{hn}_{g}'; d=load(name); V=d['pos'].astype(float); F=d['idx'].astype(np.int64); V_all=V; rng=np.random.default_rng(7)
         if hn=='hair1' and g=='f': pass
@@ -128,4 +149,5 @@ def run(g):
             for i in range(4): out_=nz(out_+np.array([0,.34 if up_ else -.05,0])); P.append(P[-1]+out_*(L/4)[:,None])
             P=np.stack(P,1); LA.append(P*[s,1,1]+ec); LW.append(np.full(nl,.17 if up_ else .10)*(1.15 if not m else .9))
     save('s_brow_'+g,np.concatenate(BR),np.concatenate(BW),rng.random((sum(map(len,BR)),2)),dict(kind='brow')); save('s_lash_'+g,np.concatenate(LA),np.concatenate(LW),rng.random((sum(map(len,LA)),2)),dict(kind='lash'))
-for g in(sys.argv[1:] or 'mf'): run(g)
+if __name__=='__main__':
+  for g in([a for a in sys.argv[1:] if a in 'mf'] or 'mf'): run(g,[a for a in sys.argv[1:] if a not in 'mf'])

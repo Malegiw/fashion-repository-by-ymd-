@@ -3,7 +3,7 @@ from geo import *; from pose import *
 def ss(a,b,x): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
 class Kit:
     def __init__(k,g):
-        b=Body(g); k.g=g;k.b=b; k.m=g=='male'
+        b=Body(g); k.g=g;k.b=b; k.m=g=='male'; k.cm=1/90.6 if k.m else 1/86.6 # satuan model per cm pada tinggi rata-rata
         k.Rf=b.flatR(); k.Rd=b.dispR(); k.Gf,k.Pf=b.pose(k.Rf); k.Gd,k.Pd=b.pose(k.Rd)
         T=tri([f for f,q in zip(b.F,b.G) if q=='helper-tights'])
         V,F,W=compact(b.skin(b.V,b.W,k.Rf),T,b.W)

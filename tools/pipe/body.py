@@ -11,6 +11,8 @@ def load_base():
             p=[q.split('/') for q in l.split()[1:]]
             F.append([int(q[0])-1 for q in p]); FT.append([int(q[1])-1 for q in p]); G.append(g)
     return np.array(V),F,np.array(G),np.array(UV),FT
+import functools
+@functools.lru_cache(None)
 def target(name):
     p=D+'targets/'+name+'.target'
     if not os.path.exists(p): raise Exception(p)
@@ -19,7 +21,24 @@ def target(name):
         if l[0]=='#' or not l.strip(): continue
         a=l.split(); i.append(int(a[0])); d.append([float(x) for x in a[1:4]])
     return np.array(i,int),np.array(d).reshape(-1,3)
-def make(gender):
+# campuran target dari proporsi.py: rata-rata orang Indonesia, 170 cm / 63 kg dan 157 cm / 51 kg
+INDO={'male':{'otot':.38,'ideal':.146,'bahu':.9,'lengan':.127,'delt':.2,'hasta':-.358,'perg':-.795,'dada':-.52,'v':.662,'dorsi':-.146,'pek':-.369,'perut':.048,'pinggul':.202,'paha':-.11,'lutut':-.649,'betis':.337,'kaki':.051,'tkaki':.182,'tbadan':.2},
+ 'female':{'otot':.032,'ideal':-.163,'bahu':1.122,'lengan':-.204,'delt':1.227,'hasta':-.299,'perg':-1.102,'dada':-.682,'v':-.132,'dorsi':-.242,'pek':-.487,'perut':-.874,'pinggul':-.237,'paha':-.501,'lutut':-.472,'betis':-.069,'kaki':-.348,'tkaki':.522,'tbadan':.3}}
+def campuran(g):
+    LR=lambda n:[(f'armslegs/{s}-{n}',1) for s in 'lr']; M=lambda n,*a:[(f'measure/measure-{n}',1)]+[(f'measure/measure-{x}',1) for x in a]
+    return {'otot':[(f'macrodetails/universal-{g}-young-minmuscle-averageweight',1),(f'macrodetails/universal-{g}-young-maxmuscle-averageweight',-1)],
+     'ideal':[(f'macrodetails/proportions/{g}-young-averagemuscle-averageweight-idealproportions',-1)],
+     'bahu':M('shoulder-dist-decr'),'lengan':M('upperarm-circ-decr'),'delt':LR('upperarm-shoulder-muscle-decr'),'hasta':LR('lowerarm-muscle-decr')+LR('lowerarm-fat-decr'),'perg':M('wrist-circ-decr'),
+     'dada':M('bust-circ-decr'),'v':[('torso/torso-vshape-decr',1)],'dorsi':[('torso/torso-muscle-dorsi-decr',1)],'pek':[('torso/torso-muscle-pectoral-decr',1)],'perut':M('waist-circ-decr'),'pinggul':M('hips-circ-decr'),
+     'paha':M('thigh-circ-decr'),'lutut':M('knee-circ-decr'),'betis':M('calf-circ-decr'),'kaki':M('ankle-circ-decr'),'tkaki':M('upperleg-height-decr','lowerleg-height-decr'),'tbadan':M('napetowaist-dist-decr')}
+def tubuh(V,F,G,sk,gender,mix=None):
+    """badan jadi proporsi Indonesia; kepala dan leher atas tetap di tempat supaya wajah dan rambut cocok"""
+    ids=np.unique(np.concatenate([np.array(f) for f,q in zip(F,G) if q=='body'])); U=V.copy(); C=campuran(gender)
+    for k,w in (mix or INDO[gender]).items():
+        for n,a in C[k]: i,d=target(n); U[i]+=d*w*a
+    nk=sk['joints'][sk['bones']['neck01']['head']]; y0,y1=V[ids][:,1].min(),U[ids][:,1].min(); a,b=V[nk].mean(0),U[nk].mean(0); s=(a[1]-y0)/(b[1]-y1)
+    U=(U-[0,y1,b[2]])*s+[0,y0,a[2]]; t=np.clip((V[:,1]-(a[1]-.72))/.80,0,1); t=t*t*(3-2*t)*(np.abs(V[:,0])<1.6); return U*(1-t)[:,None]+V*t[:,None]
+def make(gender,indo=True):
     V,F,G,UV,FT=load_base(); V=V.copy()
     def ap(n,w):
         i,d=target(n)
@@ -36,6 +55,7 @@ def make(gender):
     for q in('left','right'): ap(f'expression/units/caucasian/eye-{q}-slit',.10)
     # joints
     sk=json.load(open(D+'rigs/default.mhskel')); J={}
+    if indo: V=tubuh(V,F,G,sk,gender)
     for k,ix in sk['joints'].items(): J[k]=V[ix].mean(0)
     W=json.load(open(D+'rigs/default_weights.mhw'))['weights']
     return dict(V=V,F=F,G=G,UV=UV,FT=FT,J=J,sk=sk,W=W)

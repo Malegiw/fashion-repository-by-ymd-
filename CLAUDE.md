@@ -19,8 +19,10 @@ Kapabilitas artifact: `assets`, `db`, `downloads`, `sample` dengan gambar, `ui`,
 - Wajah dan ukuran tubuh user adalah data pribadi. Di artifact hanya disimpan di `data/users/<id>/`, dan swafotonya diolah di perangkat.
 - Foto pribadi, wajah, atau isi lemari user tidak boleh masuk repo ini. Foto uji di `tests/foto` semuanya buatan atau render.
 - `face` yang disimpan paling besar 138 KB karena batas dokumen database.
+- Badan dasar berukuran rata-rata Indonesia. Pakaian dijahit pada ukuran M pasaran (`tools/pipe/clothes.py`, ukuran jadi tercetak saat dibuat). Ukuran lain dihitung di `js/ukuran.js` dan `sizeM` di `js/stage.js`. Angka di README dan `js/ukuran.js` harus sama.
 - Urutan segitiga badan di `m/body_*.json` tidak boleh berubah. Data penutup kulit di tiap pakaian bergantung padanya.
 - `THIRD_PARTY.md` dan folder `licenses` tidak boleh hilang.
 - Nama medan ukuran `h`, `kg`, `bahu`, `dada`, `perut`, `pinggul`, `kaki`, `otot`, dan `cm` di `shape` sudah tersimpan di akun user. Ubah hanya dengan pemindahan data.
 - Suasana digambar terpisah dari model: `js/env.js` menggambar latar, mengaburkannya, lalu `js/stage.js` menggambar model di atasnya. Kanal alfa bahan suasana berisi jarak ke kamera untuk depth of field, bukan tembus pandang.
+- `h/gnm.json` dan `m/gerak.json` dibuat oleh `tools/head/gnm.py` dan `tools/pipe/gerak.py`. Kepala dasar baru di `h/` perlu ikut dihitung di `gnm.py`.
 - Teks antarmuka: huruf kapital di awal kalimat saja, tanpa em dash dan tanpa emoji.

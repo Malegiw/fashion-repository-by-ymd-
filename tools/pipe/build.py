@@ -7,6 +7,7 @@ from mathutils import Vector
 OUT=f'{SITE}/m/'
 os.makedirs(OUT,exist_ok=True)
 MAIN,RIB,HARD,SOLE,SKIN,LINE=0,1,2,3,4,5
+UV_LENGAN=float(os.environ.get('UV_LENGAN',24)) # derajat
 def seamz(k,P,kind):
     aw=ss(.0,.10,k.armt(P)[0])*(P[:,1]>k.armpit-.25)*(np.abs(P[:,0])>.10)
     z=np.interp(P[:,1],k.ys,k.zc); z=z+(np.mean(k.nz)-.012-z)*ss(k.armpit,k.neckY,P[:,1])
@@ -86,14 +87,20 @@ def finish(g,name,*a,**kw):
     try: return finish_(g,name,*a,**kw)
     except Exception as e:
         import traceback; traceback.print_exc(); print('FAILED',name,[(len(l),classify(g.k,g.V[l],g.kind),g.V[l].mean(0).round(2).tolist()) for l in loops(g.F)])
+def angkat(k,V,W,sudut=UV_LENGAN):
+    """lengan diangkat di pola datar supaya ketiak terbuka seperti baju yang difoto terhampar. Bentuk 3D tidak berubah"""
+    V=V.copy()
+    for S,sg in(('L',1),('R',-1)):
+        w=W[:,[RED.index(x+S) for x in('arm','fore','hand')]].sum(1); w=np.clip(w,0,1); a=np.radians(sudut)*w*w*(3-2*w)*sg; p=k.Pf['arm'+S]; x,y=V[:,0]-p[0],V[:,1]-p[1]; V[:,0]=p[0]+x*np.cos(a)-y*np.sin(a); V[:,1]=p[1]+x*np.sin(a)+y*np.cos(a)
+    return V
 def finish_(g,name,ids=None,rollskip=None,extra_meta={},snugt=.003,uvflip=None,cover=True,panels=True):
     k=g.k; out=[]; meta=dict(extra_meta)
     if panels:
         sz=seamz(k,g.V,g.kind); f=g.V[:,2]-sz
         (Xf,Ff,Vf,Wf,Nf),(Xb,Fb,Vb,Wb,Nb)=cut(g.X,g.F,f,(g.V,g.W,g.N),both=True)
         uvs=[];cells=[]
-        for (V,F,s) in((Vf,Ff,1),(Vb,Fb,-1)):
-            u=arap_uv(V,F,np.stack([V[:,0]*s,V[:,1]],1),it=30); uvs.append(u)
+        for (V,F,W,s) in((Vf,Ff,Wf,1),(Vb,Fb,Wb,-1)):
+            V=angkat(k,V,W) if g.kind in('top','dress') else V; u=arap_uv(V,F,np.stack([V[:,0]*s,V[:,1]],1),it=30); uvs.append(u)
         sc=max(max(np.ptp(u[:,0]),np.ptp(u[:,1])) for u in uvs); sc=.94/sc
         A=[]
         for c,u in enumerate(uvs):
@@ -106,7 +113,8 @@ def finish_(g,name,ids=None,rollskip=None,extra_meta={},snugt=.003,uvflip=None,c
             if len(ol)<40: continue
             q=fu[ol].copy(); st=max(1,len(q)//120)
             if g.kind=='legs' and 'crotch' in meta['lm']:
-                cu_,cv_=meta['lm']['crotch']; sx=np.sign(Vf[ol][:,0]); lo_=q[:,1]>cv_; q[:,0]=np.where(lo_&(sx>0),np.maximum(q[:,0],cu_+.004),np.where(lo_&(sx<0),np.minimum(q[:,0],cu_-.004),q[:,0])); meta['outline'].append(q[::st].round(4).tolist())
+                cu_,cv_=meta['lm']['crotch']; sx=np.sign(Vf[ol][:,0]); lo_=q[:,1]>cv_; q[:,0]=np.where(lo_&(sx>0),np.maximum(q[:,0],cu_+.004),np.where(lo_&(sx<0),np.minimum(q[:,0],cu_-.004),q[:,0]))
+            meta['outline'].append(q[::st].round(4).tolist())
         pan=[(Xf,Ff,Vf,Wf,Nf,A[0],uvs[0]),(Xb,Fb,Vb,Wb,Nb,A[1],uvs[1])]
         for X,F,V,W,N,a,u in pan: out.append(dict(X=X,F=F,N=N,W=W,uv=a,uv2=u,grp=MAIN,V=V))
         # hems as extras from unsplit mesh
@@ -142,7 +150,7 @@ def finish_(g,name,ids=None,rollskip=None,extra_meta={},snugt=.003,uvflip=None,c
     fn=np.cross(X[F[:,1]]-X[F[:,0]],X[F[:,2]]-X[F[:,0]]); bad=(fn*N[F].sum(1)).sum(1)<0; F[bad]=F[bad][:,::-1]
     W=cat('W'); sn=snug(k,X,N,snugt)-X
     meta['groups']=groups; meta['hem']=float(X[out[0]['F'].ravel()][:,1].min()) if 0 else float(X[:,1].min()); meta['top']=float(X[:,1].max())
-    if cover: meta['cover']=base64.b64encode(np.packbits(covered(k,g.X,g.F))).decode()
+    if cover: meta['cover']=base64.b64encode(np.packbits(covered(k,g.X,g.F,g.W))).decode()
     write(name,meta,X,N,cat('uv'),cat('uv2'),sn,W,F)
     print(f"  {name}: {len(X)}v {len(F)}f")
     return X,F
@@ -165,8 +173,13 @@ def snugraw(k,X,t=.002):
     for it in range(8):
         d=k.sdf(P); gr=np.stack([k.sdf(P+np.eye(3)[i]*h)-k.sdf(P-np.eye(3)[i]*h) for i in range(3)],1); l=np.linalg.norm(gr,axis=1,keepdims=True); gr/=np.maximum(l,1e-6); P-=gr*np.clip(d-t,-.02,.045)[:,None]*(l>1e-4)
     return P,(np.linalg.norm(P-X,axis=1)<.075)&(np.abs(k.sdf(P))<.012)
-def covered(k,X,F):
-    v,f=BD[k.g]; c=v[f].mean(1); P,ok=snugraw(k,X); d,_=cKDTree(P[ok]).query(c); L_=loops(F); b=np.concatenate(L_); e,_=cKDTree(P[b]).query(c); e2,_=cKDTree(X[b]).query(c)
+BA={} # bobot lengan tiap segitiga badan
+def covered(k,X,F,W):
+    """segitiga badan yang tertutup kain. Lengan hanya bisa ditutup lengan baju, badan hanya oleh badan baju"""
+    v,f=BD[k.g]; c=v[f].mean(1); P,ok=snugraw(k,X); L_=loops(F); b=np.concatenate(L_); e,_=cKDTree(P[b]).query(c); e2,_=cKDTree(X[b]).query(c)
+    gw=W[:,[RED.index(x+q) for x in('arm','fore','hand') for q in 'LR']].sum(1); aw=BA[k.g]; d=np.full(len(c),9.)
+    for m,q in((aw>.5,gw>.3),(aw<=.5,gw<.75)):
+        if m.any() and (q&ok).sum()>8: d[m]=cKDTree(P[ok&q]).query(c[m])[0]
     return (d<.019)&(e>.026)&(e2>.022)
 def landmarks(g,X,F,V,uv):
     k=g.k; L_=np.concatenate(loops(F)); P=V[L_]; U=uv[L_]; r={}

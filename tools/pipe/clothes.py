@@ -24,6 +24,10 @@ def base_body(k):
     # keep order (cover bits index faces): write with identity ordering of faces
     uv=np.stack([X[:,0]+1,X[:,1]],1)/3
     write('body_'+k.g[0],meta,X,N,uv,uv,np.zeros_like(X),W,F); print('  body',len(X),len(F))
+def pakai_badan(k):
+    """badan yang sudah jadi di situs dipakai sebagai patokan penutup kulit; berkasnya tidak ditulis ulang"""
+    from rd import load
+    b=load('body_'+k.g[0]); F=np.asarray(b['idx']).reshape(-1,3); BD[k.g]=(b['pos'],F); A=np.isin(b['si'],[RED.index(x+q) for x in('arm','fore','hand') for q in 'LR']); BA[k.g]=(np.where(A,b['sw'],0).sum(1))[F].mean(1); return b
 FR=lambda k,V,kind,m=.02: V[:,2]-seamz(k,V,kind)-m
 def smloop(V,F,it=14):
     V=V.copy()
@@ -33,8 +37,14 @@ def smloop(V,F,it=14):
         for _ in range(it): Q=.5*P+.25*(np.roll(P,1,0)+np.roll(P,-1,0)); P=np.where(keep[:,None],P,Q)
         V[l]=P
     return V
+def keliling(k,C,emin=.006):
+    """kelonggaran radial supaya keliling kain di badan = C cm (angka atau fungsi tinggi), minimal emin dari kulit"""
+    u=np.stack([np.sin(k.th),np.cos(k.th)],1); P=[]
+    for r in k.Rb: q=u*r[:,None]; P.append(np.linalg.norm(q-np.roll(q,1,0),axis=1).sum())
+    f=C if callable(C) else (lambda y:C)
+    return lambda y,th:max(emin,(f(y)*k.cm-np.interp(y,k.ys,P))/6.283)+0*th
 def top(k,sp):
-    m=k.m; R=k.hang(sp['hease'],k.armpit-.03,drop=sp.get('drop',.05),flare=sp.get('flare',0)); yc=k.armpit-.035
+    m=k.m; R=k.hang(keliling(k,sp['C'],sp.get('emin',.006)) if 'C' in sp else sp['hease'],k.armpit-.03,drop=sp.get('drop',.05),flare=sp.get('flare',0)); yc=k.armpit-.035
     P,F,W=k.upper(sp.get('ease',.010),R,sp.get('sl'),sp.get('sle',.012),sp.get('slr',.07),sp.get('slt',0.),sp['neck'],yc)
     if sp.get('armhole'):
         P,F,W=cut(P,F,sp['armhole'](P),(W,)); P,F,W=biggest(P,F,W)
@@ -60,14 +70,16 @@ def ribneck(g,w=.018,th=.0032,grp=RIB,cols=110,lean=.35,n=None):
     g.grid(np.stack([P+up*a+N*b for a,b in prof]),grp,uv2=np.stack([np.stack([s,np.full(cols,a)],1) for a,b in prof]))
 def ribhem(g,w=.05,off=.0014):
     k=g.k; y0=g.V[:,1].min(); g.patch(lambda V:np.where(np.abs(V[:,0])<.30,y0+w-V[:,1],-1.),off,RIB)
-def collar(g,stand=(.026,.036),leaf=(.066,.040),point=.030,gap=.004,roll=.0045,cols=121,mode='chest',grp=MAIN,open_=0.):
+def collar(g,stand=(.022,.031),leaf=(.058,.037),point=.030,gap=.004,roll=.0045,cols=121,mode='chest',grp=MAIN,open_=0.,buka=None):
     k=g.k; l=g.neckloop(); P,N,T,s,Lg=g.resloop(l,cols*3)
+    if buka is not None: # kancing atas terbuka: kerah mulai di ujung belahan, bukan di tengah
+        j=np.where(P[:,1]>=buka)[0]; open_=max(j[0],cols*3-j[-1])/(cols*3)
     a=np.linspace(gap/Lg+open_,1-gap/Lg-open_,cols); i=a*cols*3; wrap=lambda A:np.stack([np.interp(i,np.arange(cols*3+1),np.r_[A[:,c],A[0,c]]) for c in range(3)],1)
     P,N,T=wrap(P),wrap(N),wrap(T); c=P.mean(0); f=np.abs(a-.5)*2 # 1 front, 0 back
     rad=P-c;rad[:,1]=0;rad/=np.linalg.norm(rad,axis=1,keepdims=True); U=np.array([0,1.,0]); ax=k.Pd['neck']; 
     hs=stand[1]+(stand[0]-stand[1])*ss(.4,1,f); fl=leaf[1]+(leaf[0]-leaf[1])*ss(.5,1,f)**1.3
     side=np.sign(P[:,0]);side[side==0]=1; 
-    top=P+U*hs[:,None]-rad*(.10*hs[:,None])
+    top=P+U*hs[:,None]-rad*((.10+.34*np.abs(rad[:,0]))*hs)[:,None]
     E=P+T*fl[:,None]+N*.007; fr=ss(.80,1,f); E[:,0]+=side*point*fr; E[:,1]-=.004*fr
     rows=[P-N*.001+rad*.0005]
     for t in(.33,.66,1.): rows.append(P+(top-P)*t+rad*.0006)
@@ -83,51 +95,75 @@ def collar(g,stand=(.026,.036),leaf=(.066,.040),point=.030,gap=.004,roll=.0045,c
     un=R[-1]-N*.002; un2=R[-1]*.5+R[-4]*.5-N*.003; R=np.concatenate([R,[un,un2]])
     w=np.r_[0,np.cumsum(np.linalg.norm(np.diff(R[:,cols//2],axis=0),axis=1))]; uv2=np.stack([np.stack([a*Lg,np.full(cols,x)],1) for x in w])
     g.grid(R,grp,closed=False,uv2=uv2,mode=mode)
-def placket(g,y1,y0,w=.016,off=.0016,n=6,grp=MAIN,btn=True,first=0.02):
-    k=g.k; g.patch(lambda V:np.minimum.reduce([w-np.abs(V[:,0]),FR(k,V,g.kind,.0),y1-V[:,1],V[:,1]-y0]),off,grp)
+def placket(g,y1,y0,w=.016,off=.0016,n=6,grp=MAIN,btn=True,first=0.02,belah=None):
+    k=g.k; lb=belah or (lambda y:0*y); g.patch(lambda V:np.minimum.reduce([w+lb(V[:,1])-np.abs(V[:,0]),FR(k,V,g.kind,.0),y1-V[:,1],V[:,1]-y0]),off,grp)
     if btn:
         for y in np.linspace(y1-first,y0+.07 if n>3 else y0+.018,n):
             P,N=g.surf([[0,y]]); g.button(P[0]+N[0]*off,N[0])
+def ukur(g):
+    """ukuran jadi dalam cm, diukur di baju yang sudah jatuh di badan"""
+    k=g.k; cm=k.cm; aw=g.W[:,[k.i(x+q) for x in('arm','fore','hand') for q in 'LR']].sum(1); F=g.F; X=g.X; E=np.unique(np.sort(np.concatenate([F[:,[0,1]],F[:,[1,2]],F[:,[2,0]]]),1),axis=0); r={}
+    def seg(a,o,n,m=None): # panjang irisan bidang
+        d=(X-o)@n; t=F if m is None else F[m[F].all(1)]; c=(d[t]>0).sum(1); q=t[(c==1)|(c==2)]; L_=0
+        for f in q:
+            p=[X[f[i]]+(X[f[(i+1)%3]]-X[f[i]])*d[f[i]]/(d[f[i]]-d[f[(i+1)%3]]) for i in range(3) if (d[f[i]]>0)!=(d[f[(i+1)%3]]>0)]
+            if a is None or a(np.mean(p,0)): L_+=np.linalg.norm(p[0]-p[1])
+        return L_
+    Y=np.array([0,1.,0]); ax=k.Pd['armL']
+    if g.kind in('top','dress'):
+        X=g.V; r['dada']=min(seg(None,np.array([0,k.armpit-q,0]),Y,aw<.15) for q in(.045,.06,.075))/2; X=g.X; xh=.075 if k.m else .068; zt=np.interp(k.neckY-.05,k.ys,k.zc); r['panjang']=seg(lambda p:p[2]>k.zc[-1]*.5+np.mean(k.nz)*.5-.01,np.array([xh,0,0]),np.array([1.,0,0])); y0=X[(np.abs(X[:,0]-xh)<.02)][:,1]; r['hemY']=y0.min(); r['kelim']=max(seg(None,np.array([0,y0.min()+q,0]),Y,aw<.5) for q in(.03,.05))/2
+        t,_,rv=k.armt(g.V); q=(aw>.6)&(g.V[:,0]>0)
+        if q.sum()>40: tm=t[q].max(); r['lengan']=tm+4.7*cm; z=q&(t>tm-.012); r['lubang']=np.pi*np.linalg.norm(rv[z],axis=1).mean()
+    else:
+        t,_,rv=k.legt(g.V); q=(g.V[:,0]>0); Lg=k.leg['L'][2]; r['pinggang']=seg(None,np.array([0,X[:,1].max()-.05,0]),Y)/2; r['tinggi']=X[:,1].max(); r['bawah']=X[:,1].min()
+        if g.kind=='legs':
+            for n,a in(('paha',.12),('lutut',.50),('ujung',t[q].max()/Lg-.02)): z=q&(np.abs(t-a*Lg)<.010); r[n]=np.pi*np.linalg.norm(rv[z],axis=1).mean() if z.any() else 0
+    if g.kind in('top','dress'): l=g.neckloop(); q=X[l]; r['leher']=np.linalg.norm(q-np.roll(q,-1,0),axis=1).sum()
+    r={a:float(b) for a,b in r.items()}; print('    cm:',{a:round(b/cm,1) for a,b in r.items()}); return {a:round(b/cm,1) for a,b in r.items()}
+_fin=finish
+def finish(g,name,*a,**kw):
+    if g.kind in('top','dress','legs','skirt') and '_' in name: kw.setdefault('extra_meta',{}); kw['extra_meta']={**kw['extra_meta'],'cm':ukur(g)}
+    return _fin(g,name,*a,**kw)
 def tops(k,only=None):
-    m=k.m; c=k.crotch; crew=k.neckplane(*((.010,-.032) if m else (.014,-.022)))
-    U=lambda q,w,h:np.minimum(q,0)
-    fit=.018 if m else .010
+    """ukuran M pasaran Indonesia. e(x): kelonggaran keliling x cm dari lingkar dada (pria 93, wanita 81)"""
+    m=k.m; c=k.crotch; cm=k.cm; e=lambda x:x/6.283*cm; crew=k.neckplane(*((.018,-.023) if m else (.016,-.027)))
     def do(n): return only is None or n in only
     tag='_'+k.g[0]
-    sr=dict(slr=.064 if m else .052,sle=.010 if m else .008)
-    lsl=dict(sl=.985,sle=.011,slr=.066 if m else .052,slt=.050 if m else .040)
+    sr=dict(slr=.0530 if m else .0470,sle=.0034,slt=-.006)
+    lsl=dict(sl=1.045,sle=.006,slr=.0615 if m else .0535,slt=.050 if m else .041)
     if do('tee'):
-        g=top(k,dict(ease=.009,hease=fit,sl=.40 if m else .30,**sr,neck=crew,hem=lambda th:c-.012 if m else c+.05)); ribneck(g); finish(g,'tee'+tag,rollskip=lambda l:len(l)<0 or np.allclose(l[0],-1))
+        g=top(k,dict(ease=.007,C=97 if m else 84,sl=.335 if m else .27,**sr,neck=crew,thick=.005,hem=lambda th:c+.002 if m else c+.055)); ribneck(g); finish(g,'tee'+tag,rollskip=lambda l:len(l)<0 or np.allclose(l[0],-1))
     if do('tank'):
-        nk=k.scoop(.012,-.022,.080 if m else .085,.082 if m else .066); w=.140 if m else .124
-        g=top(k,dict(ease=.006,hease=fit*.8,sl=None,neck=nk,armhole=lambda P:np.where(P[:,1]>k.armpit-.045,w+np.clip(k.armpit+.045-P[:,1],0,.09)*1.7-np.abs(P[:,0]),1.),hem=lambda th:c-.005 if m else c+.06)); ribneck(g,w=.010,th=.0026)
+        nk=k.scoop(.012,-.022,.080 if m else .085,.078 if m else .064); w=.130 if m else .118
+        g=top(k,dict(ease=.005,C=95 if m else 84,emin=.005,sl=None,neck=nk,thick=.0045,armhole=lambda P:np.where(P[:,1]>k.armpit-.045,w+np.clip(k.armpit+.045-P[:,1],0,.09)*1.7-np.abs(P[:,0]),1.),hem=lambda th:c+.002 if m else c+.06)); ribneck(g,w=.010,th=.0026)
         finish(g,'tank'+tag)
     if do('polo'):
-        g=top(k,dict(ease=.009,hease=fit,sl=.42 if m else .28,**sr,neck=k.neckplane(.008,-.020),hem=lambda th:c-.008 if m else c+.05)); y=k.neckY-.030
-        placket(g,y,y-.14,.0155,n=3,first=.022); collar(g,stand=(.018,.028),leaf=(.058,.040),point=.026,mode='near',grp=RIB,gap=.010); cuffs(g,.022,.0014,RIB); finish(g,'polo'+tag)
+        g=top(k,dict(ease=.007,C=100 if m else 88,sl=.33 if m else .25,**sr,thick=.005,neck=k.neckplane(.020,-.008),hem=lambda th:c+.0 if m else c+.055)); y=k.neckY-.016
+        placket(g,y,y-.15,.0155,n=3,first=.022); collar(g,stand=(.018,.028),leaf=(.058,.040),point=.026,mode='near',grp=RIB,gap=.010); cuffs(g,.022,.0014,RIB); finish(g,'polo'+tag)
     tail=lambda b:(lambda th:b+.042*np.sin(th)**2)
+    # kancing paling atas dibuka: belahan V sedalam bd cm, setengah lebar bl cm
+    bd,bl=(6.6*cm,2.7*cm) if m else (7.2*cm,2.8*cm); yv=k.neckY+.002-bd; vk=k.vneck(.028,.002,bd,bl); lv=lambda y:np.clip((y-yv)/bd,0,1.2)*bl
     if do('shirt'):
-        g=top(k,dict(ease=.010,hease=fit+.003,neck=k.neckplane(.008,-.020),hem=tail(c-.035 if m else c+.01),**lsl)); y=k.neckY-.028
-        placket(g,y,c-.05,.016,n=7); collar(g); cuffs(g,.058); 
-        P=lambda V:np.minimum.reduce([FR(k,V,'top',.0),.052-np.abs(V[:,0]-.095),.062-np.abs(V[:,1]-(k.armpit-.005)),(.062+(k.armpit-.005)-V[:,1])*1])
+        g=top(k,dict(ease=.0065,C=106 if m else 94,neck=vk,hem=tail(c-.052 if m else c-.0),thick=.0055,**lsl)); y=k.neckY-.014
+        placket(g,y,c-.065 if m else c-.02,.016,n=6,first=y-yv+.016,belah=lv); collar(g,buka=k.neckY-.012); cuffs(g,.058); 
+        P=lambda V:np.minimum.reduce([FR(k,V,'top',.0),.052-np.abs(V[:,0]-.090),.062-np.abs(V[:,1]-(k.armpit-.005)),(.062+(k.armpit-.005)-V[:,1])*1])
         if m: g.patch(P,.0015)
         finish(g,'shirt'+tag)
     if do('shirts'):
-        g=top(k,dict(ease=.011,hease=fit+.006,sl=.46 if m else .34,sle=.014,slr=.076 if m else .058,neck=k.neckplane(.008,-.022),hem=lambda th:c-.01 if m else c+.045)); y=k.neckY-.030
-        placket(g,y,c-.03,.016,n=6); collar(g); cuffs(g,.022,.0014); finish(g,'shirts'+tag)
-    rib=lambda V:np.clip(1-(V[:,1]-V[:,1].min())/.03,0,1)*.0
-    def cinch(b,w,big): return lambda y,th:np.where(y<b+w,fit*.6,big)+0*th
+        g=top(k,dict(ease=.0065,C=106 if m else 95,sl=.37 if m else .29,sle=.007,slr=.0610 if m else .0520,thick=.0055,neck=vk,hem=lambda th:c-.02 if m else c+.035)); y=k.neckY-.014
+        placket(g,y,c-.035 if m else c+.02,.016,n=5,first=y-yv+.016,belah=lv); collar(g,buka=k.neckY-.012); cuffs(g,.022,.0014); finish(g,'shirts'+tag)
+    def cinch(b,lo,hi,w=.10): return lambda y:lo+(hi-lo)*ss(b+.02,b+w,y)
     if do('sweater'):
-        b=c-.0 if m else c+.05
-        g=top(k,dict(ease=.013,hease=lambda y,th:(.012+(fit+.016-.012)*ss(b+.02,b+.09,y))+0*th,drop=.6,sl=.985,sle=.015,slr=.074 if m else .062,slt=.058,neck=crew,hem=lambda th:b,bend=4e-7,scale=1.02,thick=.008,h=.0125)); ribneck(g,.024,.0045); ribhem(g,.058,.002); cuffs(g,.058,.002,RIB); finish(g,'sweater'+tag)
+        b=c+.020 if m else c+.058
+        g=top(k,dict(ease=.009,C=cinch(b,*((94,106) if m else (84,96))),drop=.6,sl=1.04,sle=.008,slr=.0645 if m else .0555,slt=.050 if m else .042,neck=crew,hem=lambda th:b,bend=6e-7,scale=1.012,thick=.007,h=.0125)); ribneck(g,.022,.004); ribhem(g,.058,.002); cuffs(g,.058,.002,RIB); finish(g,'sweater'+tag)
     if do('hoodie'):
-        b=c-.01 if m else c+.03
-        g=top(k,dict(ease=.015,hease=lambda y,th:(.014+(fit+.022-.014)*ss(b+.02,b+.10,y))+0*th,drop=.6,sl=.985,sle=.018,slr=.080 if m else .068,slt=.062,neck=k.neckplane(.020,-.018),hem=lambda th:b,bend=4e-7,scale=1.025,thick=.009,h=.0128))
+        b=c+.026 if m else c+.055
+        g=top(k,dict(ease=.010,C=cinch(b,*((96,111) if m else (87,101))),drop=.6,sl=1.04,sle=.010,slr=.0685 if m else .0585,slt=.056 if m else .047,neck=k.neckplane(.020,-.012),hem=lambda th:b,bend=6e-7,scale=1.012,thick=.0075,h=.0128))
         ribhem(g,.062,.002); cuffs(g,.062,.002,RIB); hood(g)
-        yk=b+.075; g.patch(lambda V:np.minimum.reduce([FR(k,V,'top',.0),yk+.19-V[:,1],V[:,1]-yk,.165-np.clip(V[:,1]-(yk+.055),0,1)*.62-np.abs(V[:,0])]),.004)
+        yk=b+.075; g.patch(lambda V:np.minimum.reduce([FR(k,V,'top',.0),yk+.17-V[:,1],V[:,1]-yk,.150-np.clip(V[:,1]-(yk+.050),0,1)*.62-np.abs(V[:,0])]),.004)
         finish(g,'hoodie'+tag)
     if not m and do('blouse'):
-        g=top(k,dict(ease=.009,hease=.014,flare=.12,sl=.80,sle=.016,slr=.062,slt=-.012,neck=k.vneck(.008,-.02,.10,.055),hem=lambda th:c+.055,bend=6e-6,chest=.35)); ribneck(g,.008,.0022,MAIN,lean=.1); finish(g,'blouse'+tag)
+        g=top(k,dict(ease=.008,C=91,flare=.09,sl=.80,sle=.013,slr=.056,slt=-.006,neck=k.vneck(.008,-.02,.10,.055),hem=lambda th:c+.055,bend=6e-6,chest=.35)); ribneck(g,.008,.0022,MAIN,lean=.1); finish(g,'blouse'+tag)
 def hood(g,cols=120):
     k=g.k; P,N,T,s,Lg=g.resloop(g.neckloop(),cols); a=np.arange(cols)/cols; f=np.abs(a-.5)*2; c=P.mean(0); rad=P-c;rad[:,1]=0;rad/=np.linalg.norm(rad,axis=1,keepdims=True); U=np.array([0,1.,0])
     b=1-ss(.15,.92,f); r=(.010+.032*b**1.3)*(1 if k.m else .86); rr=np.random.default_rng(3)
@@ -147,9 +183,9 @@ def pants(k,sp):
     """trousers from tights: offset, leg tube target radius, waist and hem cut"""
     m=k.m; V=k.V;W=k.W; P=V+k.Ns*sp.get('ease',.006); yt=sp['top']; Lg=k.leg['L'][2]
     keep=cut(P,k.F,yt+.06-P[:,1],(W,V)); P,F,W,V=biggest(*keep)
-    t,ax,rv=k.legt(P,V[:,0]); rho=np.linalg.norm(rv,axis=1); g=ss(.02,.17,t)
-    r=sp['leg'](t/Lg); e=sp.get('ease',.006); tgt=np.maximum(rho+sp.get('le',.004),r) if not sp.get('cinch') else np.where(t/Lg>sp['cinch'],np.maximum(rho+.004,r),np.maximum(rho+.004,r))
-    P=ax+rv/np.maximum(rho,1e-6)[:,None]*(rho+(tgt-rho)*g)[:,None]
+    t,ax,rv=k.legt(P,V[:,0]); rho0=np.linalg.norm(rv,axis=1); g=ss(.02,.17,t)
+    r=sp['leg'](t/Lg); rho=np.where(t/Lg>.90,np.minimum(rho0,r-.004),rho0); e=sp.get('ease',.006); tgt=np.maximum(rho+sp.get('le',.004),r) if not sp.get('cinch') else np.where(t/Lg>sp['cinch'],np.maximum(rho+.004,r),np.maximum(rho+.004,r))
+    P=ax+rv/np.maximum(rho0,1e-6)[:,None]*(rho+(tgt-rho)*g)[:,None]
     sg=np.sign(V[:,0]); P[:,0]+=sg*sp.get('out',0)*ss(.05,.4,t/Lg); inn=t>.05; P[:,0]=np.where(inn&(np.abs(V[:,0])>.004)&(P[:,0]*sg<.006),.006*sg,P[:,0])
     # hang of the seat
     P,F,W,V=cut(P,F,sp['hem']*Lg-k.legt(P,V[:,0])[0],(W,V)); P,F,W,V=biggest(P,F,W,V)
@@ -172,19 +208,21 @@ def waistband(g,yt,w=.036,btn=True,loops_=True,grp=MAIN,off=.0018):
         P,N=g.surf([[0,yt-w*.5-.012]]); g.button(P[0]+N[0]*off,N[0],r=.0085,h=.003)
 def bottoms(k,only=None):
     m=k.m;c=k.crotch;tag='_'+k.g[0]; do=lambda n:only is None or n in only; yt=c+(.20 if m else .215); A=.075 if m else .064
+    # keliling paha, lutut, dan ujung kaki dalam cm: jeans reguler no. 30 pasaran Indonesia 56 / 43 / 37
+    R=lambda *p:(lambda t:np.interp(t,[a for a,_ in p],[c_/6.283*k.cm for _,c_ in p]))
     if do('slim'):
-        g=pants(k,dict(top=yt,ease=.0045,leg=lambda t:np.interp(t,[0,.3,.6,1],[.085 if m else .078,.078 if m else .070,.066 if m else .056,.060 if m else .050]),hem=.995,scale=1.012)); waistband(g,yt-.0,); finish(g,'slim'+tag)
+        g=pants(k,dict(top=yt-.008,ease=.0045,leg=R((0,56),(.12,54),(.5,39),(1,33.5)) if m else R((0,53),(.12,51),(.5,36),(1,29.5)),hem=.972,thick=.004,scale=1.0)); waistband(g,yt-.008,); finish(g,'slim'+tag)
     if do('straight'):
-        g=pants(k,dict(top=yt-.01,ease=.006,leg=lambda t:np.interp(t,[0,.3,.6,1],[.095 if m else .086,.090 if m else .080,.084 if m else .074,.082 if m else .074]),hem=1.0,scale=1.02)); waistband(g,yt-.01); finish(g,'straight'+tag)
+        g=pants(k,dict(top=yt-.012,ease=.0055,leg=R((0,58),(.12,57),(.5,43.5),(1,37)) if m else R((0,55),(.12,54),(.5,41),(1,36)),hem=.998,thick=.004,scale=1.002)); waistband(g,yt-.012); finish(g,'straight'+tag)
     if do('wide'):
-        g=pants(k,dict(top=yt+.01,ease=.006,leg=lambda t:np.interp(t,[0,.3,1],[.098 if m else .088,.108 if m else .100,.122 if m else .120]),out=.022,hem=1.005,scale=1.0,bend=4e-6)); waistband(g,yt+.01); finish(g,'wide'+tag)
+        g=pants(k,dict(top=yt+.004,ease=.006,leg=R((0,60),(.12,60),(.5,54),(1,52)) if m else R((0,57),(.12,58),(.5,57),(1,58)),out=.010,hem=1.0,scale=1.0,bend=4e-6)); waistband(g,yt+.004); finish(g,'wide'+tag)
     if do('jogger'):
-        g=pants(k,dict(top=yt-.01,ease=.008,leg=lambda t:np.interp(t,[0,.3,.7,.93,1],[.098 if m else .088,.094 if m else .084,.082 if m else .074,.060 if m else .052,.046 if m else .040]),hem=.97,scale=1.03,hempin=1)); waistband(g,yt-.01,.042,False,False,RIB,.0022); L_=k.leg['L'][2]
-        g.patch(lambda V:k.legt(V)[0]-(.97*L_-.055),.002,RIB)
+        g=pants(k,dict(top=yt-.01,ease=.007,leg=R((0,59),(.12,58),(.5,45),(.86,36),(.94,28),(1,24)) if m else R((0,56),(.12,55),(.5,42),(.86,33),(.94,26),(1,22)),hem=.972,scale=1.008,hempin=1)); waistband(g,yt-.01,.042,False,False,RIB,.0022); L_=k.leg['L'][2]
+        g.patch(lambda V:k.legt(V)[0]-(.972*L_-.055),.002,RIB)
         for sg in(1,-1): q,n=g.surf([[sg*.012+sg*.0006*i,yt-.055-.005*i] for i in range(22)]); g.tube(q+n*.004,.0022,HARD,seg=6)
         finish(g,'jogger'+tag)
     if do('shorts'):
-        g=pants(k,dict(top=yt-.01,ease=.007,leg=lambda t:np.interp(t,[0,.3,.6],[.100 if m else .092,.108 if m else .100,.112 if m else .106]),hem=.47 if m else .33,out=.006,bend=2e-6)); waistband(g,yt-.01); finish(g,'shorts'+tag)
+        g=pants(k,dict(top=yt-.01,ease=.006,leg=R((0,60),(.12,60),(.5,58)) if m else R((0,57),(.12,57),(.4,56)),hem=.45 if m else .33,out=.004,bend=2e-6)); waistband(g,yt-.01); finish(g,'shorts'+tag)
     if m: return
     def skirt(top_,hem,flare,folds,name,scale=1.0,bend=6e-6,ease=.006,h=.0125,drop=.35):
         P=k.V+k.Ns*ease; P,F,W=cut(P,k.F,top_-P[:,1],(k.W,)); P,F,W=cut(P,F,P[:,1]-(top_-.05),(W,)); P,F,W=biggest(P,F,W)
@@ -200,10 +238,10 @@ def bottoms(k,only=None):
     if do('pencil'): skirt(wy,c-.24,0.,0,'pencil_f',bend=1e-6,drop=.02)
 def outers(k,only=None):
     m=k.m;c=k.crotch;tag='_'+k.g[0]; do=lambda n:only is None or n in only; ny=k.neckY
-    fit=.030 if m else .022
+    cinch=lambda b,lo,hi,w=.10:(lambda y:lo+(hi-lo)*ss(b+.02,b+w,y))
     if do('jacket'):
-        b=c+.02 if m else c+.10
-        g=top(k,dict(ease=.017,hease=lambda y,th:(.022+(fit+.010-.022)*ss(b+.02,b+.09,y))+0*th,drop=.6,sl=.985,sle=.020,slr=.082 if m else .070,slt=.058,neck=k.neckplane(.006,-.028),hem=lambda th:b,open=lambda y:.018+.030*ss(ny-.05,b,y),bend=2e-7,scale=1.012,thick=.015,edgepin=.12,h=.0128))
+        b=c+.035 if m else c+.10
+        g=top(k,dict(ease=.012,C=cinch(b,*((99,113) if m else (89,103))),emin=.013,drop=.6,sl=1.045,sle=.012,slr=.0715 if m else .0610,slt=.055 if m else .046,neck=k.neckplane(.006,-.028),hem=lambda th:b,open=lambda y:.018+.030*ss(ny-.05,b,y),bend=2e-7,scale=1.012,thick=.0125,edgepin=.12,h=.0128))
         g.patch(lambda V:b+.052-V[:,1],.0022,RIB); cuffs(g,.055,.0022,RIB)
         jacketcollar(g,.036); 
         for sg in(1,-1):
@@ -212,7 +250,7 @@ def outers(k,only=None):
     if do('blazer'):
         b=c-.03 if m else c+.0; yb=k.waist-.06 if m else k.waist-.03; ng=.052 if m else .045
         def op(y): return np.where(y>yb,ng*np.clip((y-yb)/(ny-yb),0,1.2)**.92-.001,.004+.075*ss(yb,b-.02,y)**1.6)
-        g=top(k,dict(ease=.016,hease=lambda y,th:(fit*.75)+0*th,drop=.42,flare=0.,sl=.96,sle=.014,slr=.074 if m else .062,slt=.050,neck=k.neckplane(.012,-.0),hem=lambda th:b,open=lambda y:np.maximum(op(y),.0025),bend=1.2e-7,scale=1.0,thick=.0145,edgepin=.35,h=.0125))
+        g=top(k,dict(ease=.012,C=lambda y:(103-5*np.exp(-((y-k.waist)/.10)**2)) if m else (92-6*np.exp(-((y-k.waist)/.09)**2)),emin=.012,drop=.42,flare=0.,sl=1.0,sle=.010,slr=.0660 if m else .0560,slt=.046 if m else .038,neck=k.neckplane(.012,-.0),hem=lambda th:b,open=lambda y:np.maximum(op(y),.0025),bend=1.2e-7,scale=1.0,thick=.012,edgepin=.35,h=.0125))
         gy=ny-.085 # gorge height
         def lapel(V):
             y=V[:,1]; x=np.abs(V[:,0])-op(y); wl=.004+(.078 if m else .066)*np.clip((y-yb)/(gy-yb),0,1)**.62
@@ -232,7 +270,7 @@ def outers(k,only=None):
     if do('cardigan'):
         b=c-.02 if m else c-.04; yb=k.waist-.04
         op=lambda y:np.where(y>yb,.012+.052*np.clip((y-yb)/(ny-yb),0,1.2)**1.1,.012+.03*ss(yb,b,y))
-        g=top(k,dict(ease=.016,hease=lambda y,th:(.022+(fit+.004-.022)*ss(b+.02,b+.09,y))+0*th,drop=.5,sl=.985,sle=.018,slr=.076 if m else .066,slt=.054,neck=k.neckplane(.012,-.0),hem=lambda th:b,open=op,bend=3e-7,scale=1.012,thick=.014,edgepin=.10,h=.0128))
+        g=top(k,dict(ease=.011,C=cinch(b,*((98,107) if m else (91,98))),emin=.012,drop=.5,sl=1.035,sle=.010,slr=.0670 if m else .0570,slt=.050 if m else .042,neck=k.neckplane(.012,-.0),hem=lambda th:b,open=op,bend=3e-7,scale=1.012,thick=.0115,edgepin=.10,h=.0128))
         fr=lambda V:np.where((FR(k,V,'top',.0)>0)&(V[:,1]<ny+.02),.026-(np.abs(V[:,0])-op(V[:,1])),np.minimum(.026-k.neckplane(.012,-.0)(V)*.9,((.105 if m else .09)-np.abs(V[:,0]))*.6))
         g.patch(fr,.003,RIB); g.patch(lambda V:np.minimum(b+.055-V[:,1],np.where(FR(k,V,'top',.0)>0,(np.abs(V[:,0])-op(V[:,1]))-.028,1.)),.002,RIB); cuffs(g,.055,.002,RIB)
         for y in np.linspace(yb-.01,b+.03,4): P,N=g.surf([[-(op(np.array([y]))[0]+.013),y]]); g.button(P[0]+N[0]*.003,N[0],r=.0085,h=.003)
@@ -266,11 +304,11 @@ def dresses(k,only=None):
     c=k.crotch; do=lambda n:only is None or n in only; wy=k.waist-.01
     def fl(y): return np.where(y<wy-.02,.30,0.)
     if do('dress'):
-        g=top(k,dict(ease=.008,hease=lambda y,th:.007+.004*ss(wy,wy+.12,y)+0*th,drop=lambda y:0,flare=0,sl=.24,sle=.012,slr=.056,neck=k.vneck(.008,-.022,.085,.06),chest=.35,hem=lambda th:c-.42,bend=6e-6,kind='dress',legs=False,folds=lambda th,y:.013*np.clip((wy-.02-y)/.5,0,1)*np.cos(th*12),selfr=0,pin=lambda V:np.clip(1-np.abs(V[:,1]-wy)/.03,0,1)*.5) | dict(drop=.55,flare=lambda y:.27 if y<wy-.03 else 0.))
+        g=top(k,dict(ease=.008,C=lambda y:84+4*ss(wy,wy+.12,y),emin=.0065,drop=lambda y:0,flare=0,sl=.27,sle=.007,slr=.0515,slt=-.008,neck=k.vneck(.008,-.022,.085,.06),chest=.35,hem=lambda th:c-.42,bend=6e-6,kind='dress',legs=False,folds=lambda th,y:.013*np.clip((wy-.02-y)/.5,0,1)*np.cos(th*12),selfr=0,pin=lambda V:np.clip(1-np.abs(V[:,1]-wy)/.03,0,1)*.5) | dict(drop=.55,flare=lambda y:.27 if y<wy-.03 else 0.))
         ribneck(g,.008,.0022,MAIN,lean=.1); g.patch(lambda V:np.where(np.abs(V[:,0])<.2,.011-np.abs(V[:,1]-wy),-1),.0022); finish(g,'dress_f')
     if do('gamis'):
-        g=top(k,dict(ease=.012,hease=.018,drop=.02,flare=lambda y:.045 if y>c else .11,sl=.985,sle=.016,slr=.064,slt=.018,neck=k.neckplane(.012,-.022),hem=lambda th:.115,bend=5e-6,chest=.12,kind='dress',legs=False,folds=lambda th,y:.012*np.clip((k.armpit-.1-y)/1.0,0,1)*np.cos(th*11),selfr=0,h=.0135)); ribneck(g,.016,.003,MAIN); placket(g,k.neckY-.025,k.neckY-.26,.011,n=5); cuffs(g,.045); finish(g,'gamis_f')
+        g=top(k,dict(ease=.010,C=98,drop=.02,flare=lambda y:.045 if y>c else .11,sl=1.03,sle=.012,slr=.0600,slt=.018,neck=k.neckplane(.012,-.022),hem=lambda th:.115,bend=5e-6,chest=.12,kind='dress',legs=False,folds=lambda th,y:.012*np.clip((k.armpit-.1-y)/1.0,0,1)*np.cos(th*11),selfr=0,h=.0135)); ribneck(g,.016,.003,MAIN); placket(g,k.neckY-.025,k.neckY-.26,.011,n=5); cuffs(g,.045); finish(g,'gamis_f')
 if __name__=='__main__':
-    args=sys.argv[1:]; gs=[x for x in args if x in('male','female')] or ['male','female']; only=[x for x in args if x not in gs] or None
+    args=sys.argv[1:]; gs=[x for x in args if x in('male','female')] or ['male','female']; only=[x for x in args if x not in gs and x!='badan'] or None
     for gg in gs:
-        k=Kit(gg); base_body(k); tops(k,only); bottoms(k,only); outers(k,only); dresses(k,only)
+        k=Kit(gg); base_body(k) if 'badan' in args else pakai_badan(k); tops(k,only); bottoms(k,only); outers(k,only); dresses(k,only)

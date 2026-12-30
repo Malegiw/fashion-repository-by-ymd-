@@ -17,16 +17,21 @@ export function resamp(L,n){ // n titik di dalam lintasan (tanpa ujung)
 const arc=(C,a,b)=>{const o=[C[a]];for(let i=a;i!==b;){i=(i+1)%C.length;o.push(C[i])}return o};
 const orient=C=>{let s=0;for(let i=0;i<C.length;i++){const a=C[i],b=C[(i+1)%C.length];s+=a[0]*b[1]-b[0]*a[1]}return s};
 export const cloth=lm=>!!(lm&&(lm.hemL||lm.crotch||lm.waistL));
+// di pola datar, kain ketiak sedikit tumpang tindih dengan sisi badan. Titik ketiak yang tampak adalah tempat kedua tepi bersilangan
+function lipat(O,s,m,e){const A=arc(O,s,m),B=arc(O,m,e),N=O.length;for(let i=0;i<A.length-1;i++)for(let j=B.length-2;j>=0;j--){if(A.length-1-i+j<6)continue;const[a,b,c,d]=[A[i],A[i+1],B[j],B[j+1]],rx=b[0]-a[0],ry=b[1]-a[1],sx=d[0]-c[0],sy=d[1]-c[1],k=rx*sy-ry*sx;if(!k)continue;const t=((c[0]-a[0])*sy-(c[1]-a[1])*sx)/k,u=((c[0]-a[0])*ry-(c[1]-a[1])*rx)/k;if(t>=0&&t<=1&&u>=0&&u<=1)return[[a[0]+rx*t,a[1]+ry*t],(s+i)%N,(m+j+1)%N]}return null}
 // pasangan titik template→foto. T:{lm,outline:[[..]]}, lm foto 0..1, C kontur foto 0..1
-export function pairs(T,lm,C){const src=[],dst=[],ks=Object.keys(T.lm).filter(k=>lm[k]);for(const k of ks){src.push(T.lm[k]);dst.push(lm[k])}
+// asp: lebar per tinggi foto. Bagian tengah dada dan perut dijaga skalanya sama di dua arah supaya sablon tidak gepeng; selisihnya diserap tepi kain
+export function pairs(T,lm,C,asp=0){const src=[],dst=[],ks=Object.keys(T.lm).filter(k=>lm[k]);for(const k of ks){src.push(T.lm[k]);dst.push(lm[k])}
  if(!C||C.length<20||!cloth(T.lm))return{src,dst};
  let O=T.outline[0];O=orient(O)<0?[...O].reverse():O;C=orient(C)<0?[...C].reverse():C;const per=L=>{let s=0;for(let i=0;i<L.length;i++)s+=dist(L[i],L[(i+1)%L.length]);return s};
  const fine=(L,n)=>resamp([...L,L[0]],n);O=fine(O,500);const Cf=fine(C,600);
  const J=ks.filter(k=>k!=='neckC').map(k=>{const[a,da]=near(O,T.lm[k]),[b,db]=near(Cf,lm[k]);return{k,a,b,ok:da<.05&&db<.035}}).sort((p,q)=>p.a-q.a),n=J.length;
- for(let i=0;i<n;i++){const p=J[i],q=J[(i+1)%n];if(!p.ok||!q.ok)continue;const nk=T.lm.neckC&&lm.neckC&&/^neck/.test(p.k)&&/^neck/.test(q.k);const A=arc(O,p.a,q.a);
+ for(const j of J)j.a0=j.a1=j.a;for(let i=0;i<n;i++){const j=J[i];if(!/^arm/.test(j.k))continue;const x=lipat(O,J[(i+n-1)%n].a,j.a,J[(i+1)%n].a);if(x&&dist(x[0],T.lm[j.k])<.12&&J.every(q=>q===j||dist(x[0],O[q.a])>.06)){j.a0=x[1];j.a1=x[2];src[ks.indexOf(j.k)]=x[0]}}
+ for(let i=0;i<n;i++){const p=J[i],q=J[(i+1)%n];if(!p.ok||!q.ok)continue;const nk=T.lm.neckC&&lm.neckC&&/^neck/.test(p.k)&&/^neck/.test(q.k);const A=arc(O,p.a1,q.a0);
   if(nk){const a=T.lm[p.k],b=T.lm[q.k],c=T.lm.neckC,a2=lm[p.k],b2=lm[q.k],c2=lm.neckC,fr=(P,a,b,c)=>{const ux=b[0]-a[0],uy=b[1]-a[1],l=ux*ux+uy*uy,t=((P[0]-a[0])*ux+(P[1]-a[1])*uy)/l,h=((P[0]-a[0])*uy-(P[1]-a[1])*ux);return[t,h]},hc=fr(c,a,b)[1]||1e-6,h2=fr(c2,a2,b2)[1];const ux=b2[0]-a2[0],uy=b2[1]-a2[1],l2=ux*ux+uy*uy;for(const P of resamp(A,4)){const[t,h]=fr(P,a,b),g=h/hc*h2/l2;src.push(P);dst.push([a2[0]+ux*t+uy*g,a2[1]+uy*t-ux*g])}continue}
   const Bc=arc(Cf,p.b,q.b),la=A.length/O.length,lb=Bc.length/Cf.length;if(lb>la*2.6+.05||la>lb*2.6+.05)continue; // busur tak sepadan
   const m=Math.max(1,Math.min(7,Math.round(la*42)));src.push(...resamp(A,m));dst.push(...resamp(Bc,m))}
+ if(asp&&T.lm.armL&&T.lm.armR&&T.lm.neckC&&T.lm.hemL&&T.lm.hemR&&['armL','armR','neckC','hemL','hemR'].every(k=>lm[k])){const A=src[ks.indexOf('armL')],B=src[ks.indexOf('armR')],md=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2],px=p=>[p[0]*asp,p[1]],hT=md(T.lm.hemL,T.lm.hemR),nT=T.lm.neckC,hP=px(md(lm.hemL,lm.hemR)),nP=px(lm.neckC),wT=Math.min(Math.abs(A[0]-B[0]),Math.abs(T.lm.hemL[0]-T.lm.hemR[0])),wP=Math.min(dist(px(lm.armL),px(lm.armR)),dist(px(lm.hemL),px(lm.hemR))),lT=hT[1]-nT[1],ux=(hP[0]-nP[0])/dist(hP,nP),uy=(hP[1]-nP[1])/dist(hP,nP),fl=(lm.armL[0]-lm.armR[0])*(A[0]-B[0])<0?-1:1,sx=wP/wT,sy=dist(hP,nP)/lT,s=Math.max(sx*.8,Math.min(sx*1.45,Math.sqrt(sx*sy))),r=sx/sy;if(r<.93||r>1.07){const cT=[(nT[0]+hT[0])/2,nT[1]+lT*.40],cP=[nP[0]+ux*lT*.40*sy,nP[1]+uy*lT*.40*sy];for(const a of[-.21,0,.21])for(const b of[-.17,0,.17]){const x=a*wT*s*fl,y=b*lT*s;src.push([cT[0]+a*wT,cT[1]+b*lT]);dst.push([(cP[0]+uy*x+ux*y)/asp,cP[1]-ux*x+uy*y])}}}
  return{src,dst}}
 export const contour01=(m,ero=1)=>{const B=grid(m);if(ero){const{M,w,h}=B,E=new Uint8Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;E[i]=M[i]&&(x===0||M[i-1])&&(x===w-1||M[i+1])&&(y===0||M[i-w])&&(y===h-1||M[i+w])?1:0}Object.assign(B,clean(E,w,h))}return contour(B).map(p=>[p[0]/B.w,p[1]/B.h])};
 // lengan: jalur ketiak → b → t → bahu → leher didekati garis patah 4 ruas

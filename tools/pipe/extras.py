@@ -267,14 +267,19 @@ def acc(k,only):
             c0=tp.copy(); 
         parts+=acc_
         planar(k,'cap'+tag,parts,'head',extra=dict(cap=[float(ey+.024),float(.026/(zz[1]-zz[0])),float(zz[0])]))
-    if do('glass'):
-        parts=[]; g0=HG(k,k.bv,k.bf,None,k.bv,'x'); g0.extra=lambda A,B,gr,**kw:parts.append((A,B,gr,None)); w,hh=.0265,.0215; zf=float(k.bv[(np.abs(k.bv[:,0])<.004)&(np.abs(k.bv[:,1]-ey+.004)<.006)][:,2].max())+.006; X0=.0335
+    for nm,X0,w,hh,pw,rt,dn in(('glass',.0335,.0265,.0215,.72,.0019,0.),('frame',.0372 if k.m else .0354,.0300 if k.m else .0286,.0205 if k.m else .0196,.50,.0015,.13)):
+        if not do(nm): continue
+        parts=[]; g0=HG(k,k.bv,k.bf,None,k.bv,'x'); g0.extra=lambda A,B,gr,**kw:parts.append((A,B,gr,None)); zf=float(k.bv[(np.abs(k.bv[:,0])<.004)&(np.abs(k.bv[:,1]-ey+.004)<.006)][:,2].max())+.006
+        pr=lambda v:np.sign(v)*np.abs(v)**pw
         for sg in(1,-1):
-            t=np.linspace(0,2*np.pi,65); q=np.stack([sg*X0+np.sign(np.cos(t))*np.abs(np.cos(t))**.72*w,ey-.004+np.sign(np.sin(t))*np.abs(np.sin(t))**.72*hh,zf-.10*np.abs(sg*X0+np.sign(np.cos(t))*np.abs(np.cos(t))**.72*w-0)**1.0*.9],1); g0.tube(q,.0019,HARD,seg=8,caps=False)
-            c=q.mean(0); X=np.concatenate([[c],q]);F=np.stack([np.zeros(64,int),np.arange(1,65),np.arange(2,66)],1); parts.append((X,F,6,np.tile([0,0,1.],(66,1))))
-            ear=k.bv[(k.bv[:,0]*sg>.055)&(k.bv[:,1]>ey-.01)&(k.bv[:,1]<ey+.012)]; xe=np.abs(ear[:,0]).max()+.001; s0=np.array([sg*(X0+w),ey+.004,q[:,2].min()+.002]); s1=np.array([sg*(xe-.004),ey+.004,zc+.03]); s2=np.array([sg*(xe-.006),ey-.002,zc-.012]);s3=np.array([sg*(xe-.012),ey-.026,zc-.028]); ks=np.array([s0,(s0+s1)/2+[sg*.004,0,0],s1,s2,s3]); u=np.linspace(0,1,30); C=np.stack([np.interp(u,np.linspace(0,1,5),ks[:,i]) for i in range(3)],1); C=gf(C,1.6,axis=0,mode='nearest'); g0.tube(C,.0017,HARD,seg=6)
-        u=np.linspace(-1,1,14); g0.tube(np.stack([u*(X0-w+.001),ey+.002+.004*(1-u*u),np.full(14,zf-.001)],1),.0018,HARD,seg=6)
-        planar(k,'glass'+tag,parts,'head',box=np.concatenate([p[0] for p in parts]))
+            t=np.linspace(0,2*np.pi,97); cx,cy=pr(np.cos(t)),pr(np.sin(t))
+            if nm=='frame': lw=np.sin(t)<0; cx=np.where(lw,np.sign(np.cos(t))*np.abs(np.cos(t))**.80,cx); cy=np.where(lw,np.sign(np.sin(t))*np.abs(np.sin(t))**.74,cy) # sudut bawah lebih bulat
+            x=sg*X0+cx*w*(1-dn*(1-cy)/2); q=np.stack([x,ey-.004+cy*hh,zf-.09*np.abs(x)-(1.1*np.clip(np.abs(x)-.045,0,1)**1.5 if nm=='frame' else 0)],1); g0.tube(q,rt,HARD,seg=8,caps=False)
+            c=q.mean(0); X=np.concatenate([[c],q]);F=np.stack([np.zeros(96,int),np.arange(1,97),np.arange(2,98)],1); parts.append((X,F,6,np.tile([0,0,1.],(98,1))))
+            sd=k.bv[(k.bv[:,0]*sg>0)&(np.abs(k.bv[:,1]-ey-.010)<.008)&(np.abs(k.bv[:,2]-zc-.035)<.006)]; xs=np.abs(sd[:,0]).max()+.0025 # sisi kepala tepat di depan telinga
+            yt=ey+(.004 if nm=='glass' else hh*.45); s0=np.array([sg*(X0+w),yt,q[np.abs(q[:,0]).argmax(),2]]); s1=np.array([sg*(xs+.001),ey+.010,zc+.034]); s2=np.array([sg*xs,ey+.010,zc+.004]);s3=np.array([sg*(xs-.004),ey-.018,zc-.022]); ks=np.array([s0,s0*[1,1,0]+[sg*.0015,0,s0[2]-.012],(s0+s1)/2+[sg*.003,0,0],s1,s2,s3]); u=np.linspace(0,1,36); C=np.stack([np.interp(u,np.linspace(0,1,6),ks[:,i]) for i in range(3)],1); C=gf(C,1.4,axis=0,mode='nearest'); g0.tube(C,rt*.95,HARD,seg=6)
+        u=np.linspace(-1,1,14); yb=ey+.002+(.004 if nm=='glass' else hh*.42); g0.tube(np.stack([u*(X0-w+.001),yb+(.004 if nm=='glass' else .0025)*(1-u*u)-(.004 if nm=='glass' else 0),np.full(14,zf-.001)],1),rt*1.05,HARD,seg=6)
+        planar(k,nm+tag,parts,'head',box=np.concatenate([p[0] for p in parts]))
     if do('bag'):
         A=np.array([.062 if k.m else .052,k.neckY-.03,.0]); B=np.array([-(.205 if k.m else .178),k.crotch+.10,.085]); ax=(A-B)/np.linalg.norm(A-B); C0=(A+B)/2; zz_=np.array([0,0,1.]); pts=[]
         for t in np.linspace(0,2*np.pi,160,endpoint=False):
@@ -323,7 +328,7 @@ if __name__=='__main__':
         k=Kit(gg)
         def cap(name,meta,X,N,uv,uv2,sn,W,F):
             BDW[gg]=W; e,T,zz=head_info(k); meta['face']=facemeta(k); q=X[:,1]>e[0,1]-.13; uv2=np.where(q[:,None],np.stack([(X[:,0]+.12)*1.,(X[:,1]-(e[0,1]-.13))*1.],1),0.); uv2=np.clip(uv2,0,.4); uv2[0]=0; ow(name,meta,X,N,uv,uv2,sn,W,F)
-        import clothes; clothes.write=cap; base_body(k)
+        import clothes; W_=clothes.pakai_badan(k); w_=np.zeros((len(W_['pos']),len(RED))); np.put_along_axis(w_,W_['si'].astype(int)*(W_['sw']>0),W_['sw'],1); BDW[gg]=w_ # 'cap' dipakai kalau badan ditulis ulang
         acc(k,only)
         if not only or 'hair' in only: hair(k)
         for s in ('sneaker','boot','loafer','sandal')+(() if k.m else ('heel',)):

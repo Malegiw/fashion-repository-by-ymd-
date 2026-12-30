@@ -22,6 +22,18 @@ tools/build.sh kepala    # wajah, rambut, bentuk tubuh: h/ dan m/body_*.json
 node tools/web/gambar-pakaian.mjs   # gambar kecil: t/
 ```
 
+Setelah `body.py` atau proporsi berubah, pindahkan badan yang ada tanpa mengubah urutan titik: simpan badan lama sebagai `.work/body_m_lama.json` dan `body_f_lama.json`, lalu `python3 tools/pipe/badan.py`. `python3 tools/pipe/proporsi.py` menghitung campuran target untuk ukuran rata-rata Indonesia.
+
+Bentuk kepala dari foto dan rekaman gerak:
+
+```bash
+git clone https://github.com/google/GNM .ref/gnm/r
+git -C .ref/gnm/r show fdfa4f1:gnm/shape/data/versions/v3_0/gnm_head.npz > .ref/gnm/gnm_head_v3.npz
+python3 tools/head/gnm.py        # h/gnm.json
+# salin berkas .fbx dari Assets/Animations di repo Rocketbox ke .work/mo, daftarnya di gerak.py
+python3 tools/pipe/gerak.py      # m/gerak.json
+```
+
 Hasil antara masuk ke `.work` (atau `FR_WORK`). Jalankan `pakaian` sebelum `kepala`, karena langkah kepala menambah peta tekstur wajah ke badan. Kalau badan dibuat ulang, hapus `.work/orig` dulu.
 
 ## Suasana
@@ -41,8 +53,8 @@ cd ../.. && node tools/web/penonton.mjs && node tools/web/gambar-tempat.mjs
 
 ## Isi
 
-- `pipe/`: badan (`body.py`), pola dan simulasi kain (`clothes.py`, `geo.py`, `cloth.c`), sepatu dan aksesori (`extras.py`), helai rambut (`strands.py`), kerutan (`wrinkle.py`, `wr.c`)
-- `head/`: penyesuaian kepala ke badan (`warp.py`), tekstur (`bake.py`, `pack.py`), rambut (`hairpack.py`), patokan avatar (`facekit.py`), bentuk tubuh (`shape.py`)
+- `pipe/`: badan (`body.py`, `proporsi.py`, `badan.py`), gerakan (`gerak.py`), pola dan simulasi kain (`clothes.py`, `geo.py`, `cloth.c`), sepatu dan aksesori (`extras.py`), helai rambut (`strands.py`), kerutan (`wrinkle.py`, `wr.c`)
+- `head/`: penyesuaian kepala ke badan (`warp.py`), tekstur (`bake.py`, `pack.py`), rambut (`hairpack.py`), patokan avatar (`facekit.py`), bentuk kepala GNM (`gnm.py`), bentuk tubuh (`shape.py`)
 - `scene/`: tekstur, kamar pas, catwalk, dan butik untuk suasana
 - `web/`: langkah yang butuh browser
 

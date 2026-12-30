@@ -5,12 +5,13 @@ Lemari pakaian dari foto dengan ruang ganti 3D. Foto baju, celana, rok, dress, s
 ## Fitur
 
 - **Lemari dari foto**: latar foto dihapus otomatis di perangkat, sablon dan warnanya dipasang ke pakaian 3D. Satu pakaian bisa punya foto depan dan belakang.
-- **Kategori**: kaos, polo, kemeja, batik, sweater, hoodie, tank top, blus, jaket, blazer, kardigan, jeans, chino, jogger, kulot, rok, dress, gamis, sepatu, topi, hijab, kacamata dan tas. Ada 46 pakaian contoh untuk mulai.
+- **Kategori**: kaos, polo, kemeja, batik, sweater, hoodie, tank top, blus, jaket, blazer, kardigan, jeans, chino, jogger, kulot, rok, dress, gamis, sepatu, topi, hijab, kacamata dan tas. Ada 52 pakaian contoh untuk mulai.
 - **Ruang ganti 3D**: putar, perbesar, balik ke belakang, dan ganti tiap bagian pakaian satu per satu.
 - **Suasana**: studio polos, kamar pas dengan cermin yang memperlihatkan punggung, catwalk dengan penonton, butik kota, atau foto tempat Anda sendiri.
-- **Gerakan**: santai, bergaya, tangan di pinggang, melangkah, dan jalan.
+- **Ukuran Indonesia**: pakaian dijahit pada ukuran M pasaran Indonesia dan bisa diganti S sampai XXL (celana pria 28 sampai 40). App menyarankan ukuran yang pas untuk badan Anda.
+- **Gerakan**: berdiri, melihat sekitar, dan berjalan dari rekaman gerak orang asli, ditambah pose santai, bergaya, tangan di pinggang, dan melangkah.
 - **Enam model** dengan kulit, rambut dan wajah dari tekstur foto, tiga pria dan tiga wanita.
-- **Buat model saya**: isi tinggi dan berat, tambah satu foto muka. Bentuk badan, lingkar dada, pinggang, pinggul, dan panjang kaki mengikuti ukuran itu, dan bisa disetel lagi dalam cm. Fotonya diolah di perangkat.
+- **Buat model saya**: isi tinggi dan berat, tambah satu foto muka. Bentuk kepala dihitung dengan model statistik kepala manusia (GNM) dan bisa dibuat lebih tepat dengan beberapa foto tambahan. Bentuk badan, lingkar dada, pinggang, pinggul, dan panjang kaki mengikuti ukuran itu, dan bisa disetel lagi dalam cm. Fotonya diolah di perangkat.
 - **Outfit tersimpan**: simpan kombinasi, pakai lagi dengan satu tap.
 - **Foto studio**: gambar resolusi tinggi dari model dengan pakaian yang sedang dipakai.
 - **Penyimpanan**: di akun Claude saat dibuka di Claude, atau di browser saat dibuka dari tempat lain.
@@ -47,7 +48,20 @@ Semuanya bisa dinyalakan atau dimatikan di Suasana, Efek 3D.
 | Planar reflections | cermin kamar pas dan lantai catwalk |
 | Depth of field | latar kabur menurut bukaan lensa dan jarak, bisa diatur |
 
-Ukuran awal tubuh diperkirakan dari rata-rata survei ANSUR II (4.082 pria dan 1.986 wanita, laporan NATICK/TR-15/007). Respondennya personel militer Amerika Serikat, jadi angka itu titik awal yang perlu disetel dengan pita ukur.
+## Ukuran Indonesia
+
+Badan dasar mengikuti rata-rata orang Indonesia: pria 170 cm dan sekitar 63 kg, wanita 157 cm dan sekitar 50 kg ([survei 286 mahasiswa dan 210 mahasiswi](https://media.neliti.com/media/publications/318036-studi-antropometri-mahasiswa-indonesia-b-072cac50.pdf)). Lingkar dada, pinggang, dan pinggul diturunkan dari tinggi dan berat itu dengan pola survei ANSUR II, jadi angka awalnya perkiraan. Isi ukuran sendiri dengan pita ukur supaya tepat.
+
+Ukuran jadi pakaian, dalam cm:
+
+| Pakaian | S | M | L | XL | XXL |
+| --- | --- | --- | --- | --- | --- |
+| Kaos pria, lebar dada x panjang | 47 x 65 | 50 x 67 | 53 x 70 | 56 x 72 | 59 x 76 |
+| Kemeja pria, lebar dada x panjang | 51 x 70 | 53 x 72 | 55 x 72 | 57 x 74 | 59,5 x 76 |
+| Kaos wanita, lebar dada x panjang | 39 x 55 | 42 x 58 | 45 x 61 | 48 x 64 | 51 x 67 |
+| Kemeja wanita, lingkar dada | 90 | 94 | 98 | 102 | 107 |
+
+Angkanya dirangkum dari tabel yang dipakai penjual dan media di Indonesia: [Orami](https://www.orami.co.id/magazine/jenis-ukuran-baju), [Mamikos](https://mamikos.com/info/jenis-ukuran-baju-di-indonesia-gnr/?halaman=2), [Popmama](https://www.popmama.com/life/fashion-and-beauty/tips-pilih-kemeja-untuk-papa-lewat-online-00-m8kcd-5b1tjr), dan tabel jeans 28 sampai 44 di [Lazada](https://www.lazada.co.id/products/pdp-i4981944959-s12573732752.html). Ini ukuran pasaran, bukan dokumen SNI. Tiap merek bisa berbeda 1 sampai 3 cm. Tabelnya ada di `js/ukuran.js`.
 
 ## Struktur
 
@@ -77,4 +91,4 @@ npm install && npm test       # ditambah uji alur di Chrome (beberapa menit)
 
 ## Kredit
 
-Wajah dan rambut model berasal dari Microsoft Rocketbox (MIT), badan dari MakeHuman (CC0), render memakai three.js (MIT). Daftar lengkapnya di [THIRD_PARTY.md](THIRD_PARTY.md).
+Wajah, rambut, dan rekaman gerak berasal dari Microsoft Rocketbox (MIT), badan dari MakeHuman (CC0), bentuk kepala dari foto memakai Google GNM (Apache-2.0), render memakai three.js (MIT). Daftar lengkapnya di [THIRD_PARTY.md](THIRD_PARTY.md).

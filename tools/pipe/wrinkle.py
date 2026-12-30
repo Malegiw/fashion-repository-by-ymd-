@@ -33,8 +33,8 @@ def fields(kind,J,m,X,N):
         insl=ss(.02,.16,al)*ss(arm[0]-.035,arm[0]+.015,M[:,0]+.18*(M[:,1]-arm[1])*-1*0) if kind!='tank' else np.zeros(len(X)); lower=M[:,1]<m['armpit']-.02
         # titik lengan: jauh dari sumbu badan
         sx=ss(ap[0]-.01,ap[0]+.03,M[:,0]+(M[:,1]-m['armpit'])*.35); body=1-sx*ss(arm[1]+.03,arm[1]-.03,y)
-        r=M-ap; r[:,2]=r[:,2]*.7; rr=np.linalg.norm(r,axis=1); rad=tang(r*np.stack([side,np.ones(len(X)),np.ones(len(X))],1)); peri=nz(np.cross(N,rad)); out.append((peri,.17*st*np.exp(-(rr/.105)**2)*n1))
-        out.append((peri,.075*st*np.exp(-((rr-.15)/.09)**2)*n2*ss(hemy,hemy+.2,y)))
+        r=M-ap; r[:,2]=r[:,2]*.7; rr=np.linalg.norm(r,axis=1); rad=tang(r*np.stack([side,np.ones(len(X)),np.ones(len(X))],1)); peri=nz(np.cross(N,rad)); out.append((peri,.12*st*np.exp(-(rr/.095)**2)*np.clip(n1-.35,0,1.9)))
+        out.append((peri,.045*st*np.exp(-((rr-.15)/.09)**2)*np.clip(n2-.5,0,1.9)*ss(hemy,hemy+.2,y)))
         if kind not in('dress','gamis'):
             out.append((V,.085*st*body*np.exp(-((y-(hemy+.16))/.10)**2)*n2*(.55+.9*ss(.06,.17,np.abs(X[:,0]))))); out.append((H,.06*st*body*ss(m['armpit']+.05,hemy,y)*n3)); out.append((V,.05*st*body*ss(m['armpit']-.02,hemy+.1,y)*n1*ss(.04,.14,np.abs(X[:,0]))))
         else: out.append((V,.10*body*np.exp(-((y-m['waist'])/.06)**2)*n2)); out.append((H,.05*ss(m['waist'],m['waist']-.3,y)*n3))

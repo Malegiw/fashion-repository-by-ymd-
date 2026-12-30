@@ -1,6 +1,6 @@
 // Bentuk tubuh: kisi geseran 3 cm yang sama dipakai badan, pakaian, dan rambut
 const c={};export const loadShape=g=>c[g]??=(async()=>{const r=await fetch(`h/body_${g}.json`);if(!r.ok)throw Error('Data ukuran tubuh tidak termuat');const j=await r.json(),b=Uint8Array.from(atob(j.z),x=>x.charCodeAt(0)),u=new Int8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()),[X,Y,Z]=j.n,s=X*Y*Z*3,F={};let i=0;for(const k in j.f)F[k]={k:j.f[k],d:u.subarray(i*s,++i*s)};return{...j,F}})().catch(e=>{delete c[g];throw e});
-export const DEF={m:{h:172,kg:68,bahu:0,dada:0,perut:0,pinggul:0,kaki:0,otot:0},f:{h:160,kg:53,bahu:0,dada:0,perut:0,pinggul:0,kaki:0,otot:0}};
+export const DEF={m:{h:170,kg:64,bahu:0,dada:0,perut:0,pinggul:0,kaki:0,otot:0},f:{h:157,kg:51,bahu:0,dada:0,perut:0,pinggul:0,kaki:0,otot:0}};
 const lerp=(T,x,a,b)=>{let i=0;while(i<T.length-2&&x>T[i+1][a])i++;const p=T[i],q=T[i+1],t=(x-p[a])/(q[a]-p[a]);return p[b]+(q[b]-p[b])*t};
 // ukuran -> bobot tiap medan + skala tinggi. Kepala orang dewasa hampir sama besar pada semua tinggi,
 // jadi kepala diskala terpisah (hd) dan tinggi total tetap persis seperti yang diisi
