@@ -230,7 +230,7 @@ def write(name,meta,X,N,uv,uv2,sn,W,F):
     I[w8==0]=0
     parts=[enc(X*16000,np.int16),enc(N*127,np.int8),enc(uv*65535 % 65536,np.uint16),enc((uv2-uv2.min(0))*16000,np.uint16),enc(sn*16000,np.int16),enc(I,np.uint8),enc(w8,np.uint8),enc(F.reshape(-1,1),np.int32)]
     meta.update(n=len(X),f=len(F)); h=json.dumps(meta,separators=(',',':')).encode(); raw=len(h).to_bytes(4,'little')+h+b''.join(parts)
-    json.dump({'z':base64.b64encode(gzip.compress(raw,9)).decode()},open(OUT+name+'.json','w'))
+    json.dump({'z':base64.b64encode(gzip.compress(raw,9)).decode()},open((f'{TOOLS}/pola/' if name.startswith('body_') else OUT)+name+'.json','w'))
 def settle(k,V,F,W,pinf,frames=80,thick=.005,bend=3e-6,selfr=.008,scale=1.0,side=None,grav=None,sm=2,X0=None,sub=22,mu=.35):
     X0=k.f2d(V,W) if X0 is None else X0; pin=pinf(V,X0)
     X=simulate(X0,V,F,k.sdf,pin=pin,frames=frames,sub=sub,bend=bend,selfr=selfr,thick=thick,scale=scale,side=side,grav=grav,mu=mu)

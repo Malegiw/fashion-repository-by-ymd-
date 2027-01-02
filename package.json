@@ -1,13 +1,13 @@
 {
   "name": "fashion-repository-by-ymd",
   "private": true,
-  "version": "1.0.0",
-  "description": "Lemari pakaian dari foto dengan ruang ganti 3D",
+  "version": "2.0.0",
+  "description": "Lemari pakaian putar dari foto, dengan tampilan 3D tanpa orang",
   "type": "module",
   "scripts": {
     "start": "python3 -m http.server 8080",
     "check": "node scripts/check.mjs",
-    "test": "node scripts/check.mjs && node tests/lemari.mjs && node tests/avatar.mjs && node tests/suasana.mjs"
+    "test": "node scripts/check.mjs && node tests/lemari.mjs && node tests/lemari.mjs hp"
   },
   "devDependencies": {
     "playwright-core": "^1.55.0"

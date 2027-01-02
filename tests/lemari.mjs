@@ -1,12 +1,23 @@
-// Unggah pakaian dari foto, simpan outfit, muat ulang, ubah, hapus.
+// Alur utama: putar roda, tahan, kotor, catat pakai, 3D, tambah dari foto, ubah, hapus, dan data yang kembali setelah muat ulang.
 import path from 'node:path';import {run,must,FOTO} from './harness.mjs';
+const mobile=process.argv.includes('hp');
 await run(async(p,{ready,shot})=>{
- const cut=s=>p.waitForFunction(s=>app.ed?.S[s].lm&&!document.querySelector('.busy'),s,{timeout:240000}),done=()=>p.waitForFunction(()=>!app.ed,null,{timeout:120000}),n0=await p.evaluate(()=>app.store.items.size);
- await p.click('#add');await p.waitForTimeout(700);await p.setInputFiles('#file',path.join(FOTO,'kaos.jpg'));await cut('f');await p.waitForTimeout(2000);await p.fill('#en','Kaos uji');await shot('lemari-1-foto');await p.click('#esv');await done();await p.waitForTimeout(2000);
- must(await p.evaluate(n=>app.store.items.size===n+1,n0),'pakaian dari foto tersimpan');
- await p.evaluate(()=>document.querySelector('[data-a=keep]').click());await p.waitForTimeout(500);await p.evaluate(()=>document.querySelector('#of').requestSubmit());await p.waitForFunction(()=>app.store.outfits.size===1,null,{timeout:180000});must(true,'outfit tersimpan');
- await p.reload();await ready();await p.waitForTimeout(4000);await shot('lemari-2-muat-ulang');
- must(await p.evaluate(n=>app.store.items.size===n+1&&app.store.outfits.size===1,n0),'pakaian dan outfit kembali setelah muat ulang');
- await p.click('#nav [data-v=lemari]');await p.waitForTimeout(1000);await p.fill('#q','uji');await p.waitForTimeout(800);await p.click('#grid [data-a=info]');await p.waitForTimeout(700);await p.evaluate(()=>app.stage.pause(true));await p.click('#dd');await p.waitForTimeout(200);await p.click('#dd');await p.waitForTimeout(1500);
- must(await p.evaluate(n=>app.store.items.size===n,n0),'pakaian terhapus');
-},{w:1280,h:820});
+ const di=()=>p.evaluate(()=>({...app.S.pilih[app.S.g]})),n=s=>mobile?`hp-${s}`:s,panel=async l=>{if(mobile)await p.click(`#nav [data-l=${l}]`);else if(l!=='catatan')await p.click(`#tab [data-t=${l}]`);await p.waitForTimeout(250)},tutup=async()=>{if(mobile)await p.keyboard.press('Escape')};
+ await shot(n('1-awal'));const a=await di();
+ await p.click('#p-bawah .tg:nth-of-type(3)');await p.click('#putar');await p.waitForFunction(()=>document.querySelector('#putar').disabled===false,null,{timeout:20000});let b=await di();must(b.atas!==a.atas&&b.bawah===a.bawah,'putar mengganti atasan, bawahan yang ditahan tetap');await p.click('#p-bawah .tg:nth-of-type(3)');
+ await p.click('#p-atas .gs:nth-of-type(2)');await p.waitForTimeout(900);const c=await di();must(c.atas!==b.atas,'tombol berikutnya menggeser roda');
+ await p.evaluate(()=>app.pilih('atas','b-07'));await p.evaluate(()=>app.pilih('bawah','b-33'));await p.waitForTimeout(1200);must(JSON.stringify(await di())===JSON.stringify({atas:'b-07',bawah:'b-33'}),'memilih pakaian membawanya ke tengah roda');
+ await p.click('#p-atas .tg.kt');must(await p.evaluate(()=>app.store.prefs.kotor['b-07']===1),'tanda kotor tersimpan');
+ const putaran=await p.evaluate(async()=>{const o=[];for(let i=0;i<6;i++){app.roda.diam=true;await app.putar();o.push(app.S.pilih.m.atas)}app.roda.diam=false;return o});must(!putaran.includes('b-07'),'pakaian kotor tidak ikut terpilih');
+ await p.evaluate(()=>document.querySelector('#cuci').click());must(await p.evaluate(()=>!Object.keys(app.store.prefs.kotor).length),'cucian selesai mengosongkan tanda kotor');
+ await p.evaluate(()=>app.pilih('atas','b-07'));await p.waitForTimeout(900);await p.click('#pakai');const P=await di();must(await p.evaluate(()=>Object.values(app.store.prefs.hari).length===1&&app.store.prefs.log['b-07'].length===1),'pakai hari ini tercatat');
+ await panel('peta');await shot(n('2-peta'));must(await p.locator('.sel.dp.hr').count()===1,'peta menandai padanan hari ini');await tutup();
+ await p.click('#b3d');await p.waitForSelector('#tiga.siap',{timeout:120000});await p.waitForTimeout(1500);await shot(n('3-tiga'));must(await p.evaluate(()=>Object.keys(app.pg.bag).join()==='atas,bawah'||Object.keys(app.pg.bag).length===2),'3D hanya berisi atasan dan bawahan');await p.click('#tutup');
+ const n0=await p.evaluate(()=>app.store.items.size);if(mobile)await p.click('#tambah');else await p.click('#tambah');await p.waitForSelector('#jt');await shot(n('4-tambah'));await p.setInputFiles('#berkas',path.join(FOTO,'kaos.jpg'));await p.waitForSelector('#d-s:not([disabled])',{timeout:240000});await p.fill('#d-n','Kaos uji');await p.waitForTimeout(300);await shot(n('5-foto'));await p.click('#d-s');await p.waitForFunction(()=>!document.querySelector('#dlg').open,null,{timeout:120000});await p.waitForTimeout(1500);
+ must(await p.evaluate(n=>app.store.items.size===n+1&&app.S.pilih.m.atas===[...app.store.items.keys()][0],n0),'pakaian dari foto tersimpan dan tampil di roda');await shot(n('6-di-roda'));
+ await p.click('#b3d');await p.waitForSelector('#tiga.siap',{timeout:120000});await p.waitForTimeout(1500);await shot(n('7-foto-3d'));await p.click('#tutup');
+ await p.reload();await ready();await p.waitForTimeout(800);must(await p.evaluate(([n,w])=>app.store.items.size===n+1&&Object.values(app.store.prefs.hari).length===1&&app.S.pilih.m.bawah===w,[n0,P.bawah]),'pakaian dan catatan kembali setelah muat ulang');
+ await panel('lemari');await p.waitForTimeout(600);await shot(n('8-lemari'));await p.click('#daftar [data-a=ubah][aria-label]');await p.waitForSelector('#d-h');await p.fill('#d-n','Kaos ganti nama');await p.click('#d-s');await p.waitForFunction(()=>!document.querySelector('#dlg').open,null,{timeout:60000});must(await p.evaluate(()=>[...app.store.items.values()][0].name==='Kaos ganti nama'),'nama bisa diubah');
+ if(mobile&&!await p.evaluate(()=>document.body.dataset.lembar))await panel('lemari');await p.waitForTimeout(500);await p.click('#daftar [data-a=ubah][aria-label]');await p.waitForSelector('#d-h');await p.click('#d-h');await p.click('#d-h');await p.waitForFunction(n=>app.store.items.size===n,n0,{timeout:20000});must(true,'pakaian terhapus');await tutup();
+ await p.evaluate(()=>document.querySelector('#gen [data-g=f]').click());await p.waitForTimeout(1500);await shot(n('9-wanita'));must(await p.evaluate(()=>app.isi('bawah').some(i=>i.cat==='rok-midi')),'lemari wanita berisi rok');
+},mobile?{w:390,h:844,mobile:true}:{w:1440,h:900});

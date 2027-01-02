@@ -1,15 +1,5 @@
-// Kategori, koleksi bawaan, bahan
-export const SLOTS=[
- {id:'baju',name:'Baju',g:'mf',y:1.34,h:1.22,w:.98,yaw:-14},
- {id:'luaran',name:'Luaran',g:'mf',y:1.31,h:1.26,w:.98,yaw:-20},
- {id:'celana',name:'Celana & rok',short:'Celana',g:'mf',y:.62,h:1.42,yaw:-16},
- {id:'dress',name:'Dress & gamis',short:'Dress',g:'f',y:.88,h:1.86,yaw:-18},
- {id:'sepatu',name:'Sepatu',g:'mf',y:.17,h:.70,w:.78,yaw:-46},
- {id:'kepala',name:'Topi & hijab',short:'Kepala',g:'mf',y:1.62,h:.62,w:.5,yaw:-24},
- {id:'kacamata',name:'Kacamata',g:'mf',y:1.71,h:.40,w:.34,yaw:-20},
- {id:'tas',name:'Tas',g:'mf',y:1.12,h:1.14,yaw:16},
-];
-// cat: [id, nama, slot, template bawaan, gender, bahan, contoh gaya]
+// Kategori, roda, dan koleksi contoh
+// [id, nama, slot, pola 3D, untuk (m pria, f wanita), bahan]
 export const CATS=[
  ['kaos','Kaos (T-shirt)','baju','tee','mf','jersey'],
  ['polo','Polo','baju','polo','mf','pique'],
@@ -34,90 +24,46 @@ export const CATS=[
  ['rok-midi','Rok midi','celana','skirtp','f','satin'],
  ['rok-panjang','Rok panjang','celana','skirtm','f','katun'],
  ['rok-span','Rok span','celana','pencil','f','wol'],
- ['dress','Dress','dress','dress','f','katun'],
- ['gamis','Gamis','dress','gamis','f','katun'],
- ['sneakers','Sneakers','sepatu','sneaker','mf','kulit'],
- ['boots','Boots','sepatu','boot','mf','kulit'],
- ['loafers','Loafers','sepatu','loafer','mf','kulit'],
- ['sandal','Sandal','sepatu','sandal','mf','kulit'],
- ['heels','Heels','sepatu','heel','f','kulit'],
- ['topi','Topi','kepala','cap','mf','twill'],
- ['hijab','Hijab','kepala','hijab','f','katun'],
- ['kacamata','Kacamata','kacamata','glass','mf','logam'],
- ['kacabaca','Kacamata bening','kacamata','frame','mf','logam'],
- ['tas','Tas selempang','tas','bag','mf','kulit'],
 ].map(([id,name,slot,tpl,g,fab])=>({id,name,slot,tpl,g,fab}));
 export const CAT=Object.fromEntries(CATS.map(c=>[c.id,c]));
-export const SLOT=Object.fromEntries(SLOTS.map(s=>[s.id,s]));
-export const TPL={ // potongan 3D yang bisa dipilih per slot
- baju:[['tee','Kaos lengan pendek'],['tank','Tanpa lengan'],['polo','Polo berkerah'],['shirt','Kemeja lengan panjang'],['shirts','Kemeja lengan pendek'],['sweater','Lengan panjang longgar'],['hoodie','Hoodie'],['blouse','Blus kerah V','f']],
- luaran:[['jacket','Jaket pendek'],['blazer','Blazer'],['cardigan','Kardigan']],
- celana:[['slim','Slim'],['straight','Lurus'],['wide','Lebar'],['jogger','Jogger'],['shorts','Pendek'],['skirta','Rok A pendek','f'],['skirtp','Rok midi','f'],['skirtm','Rok panjang','f'],['pencil','Rok span','f']],
- dress:[['dress','Dress midi','f'],['gamis','Gamis','f']],
- sepatu:[['sneaker','Sneakers'],['boot','Boots'],['loafer','Loafers'],['sandal','Sandal'],['heel','Heels','f']],
- kepala:[['cap','Topi'],['hijab','Hijab','f']],kacamata:[['glass','Kacamata hitam'],['frame','Kacamata bening']],tas:[['bag','Selempang']],
-};
-export const STYLES=['Kasual','Smart casual','Formal','Sport','Tradisional','Pesta'];
-export const COLORS=[['Hitam','#1d1c1e'],['Putih','#f3f1ec'],['Abu','#8b8d92'],['Cokelat','#7a5238'],['Krem','#d3bd98'],['Merah','#b8372f'],['Pink','#dd8fa0'],['Oranye','#d9783a'],['Kuning','#dcb13c'],['Hijau','#47694c'],['Tosca','#3f8c8a'],['Biru','#4a73a8'],['Navy','#26304a'],['Ungu','#75598f']];
-const S=(id,name,cat,g,color,o={})=>({id:'b-'+id,name,cat,g,color,builtin:true,style:'Kasual',...o});
+export const tplOf=i=>i.tpl||CAT[i.cat]?.tpl;
+export const RODA=[['atas','Atasan'],['bawah','Bawahan']];
+export const rodaOf=i=>CAT[i.cat]?CAT[i.cat].slot==='celana'?'bawah':'atas':null;
+// kategori dari versi lama yang tidak ikut roda; pakaiannya tetap bisa dilihat di Lemari
+export const LAMA={dress:'Dress',gamis:'Gamis',sneakers:'Sneakers',boots:'Boots',loafers:'Loafers',sandal:'Sandal',heels:'Heels',topi:'Topi',hijab:'Hijab',kacamata:'Kacamata',kacabaca:'Kacamata bening',tas:'Tas'};
+const S=(id,name,cat,g,color,o={})=>({id:'b-'+id,name,cat,g,color,builtin:true,...o});
 export const STARTER=[
  S('01','Kaos putih','kaos','u','#efece6'),
  S('02','Kaos hitam','kaos','u','#222124'),
  S('03','Kaos garis pelaut','kaos','u','#efeee9',{c2:'#2c4a86',pat:'stripe'}),
- S('04','Polo hijau botol','polo','u','#1e4b3d',{style:'Smart casual'}),
- S('05','Kemeja oxford biru','kemeja','u','#a7c1dd',{style:'Smart casual'}),
- S('06','Kemeja putih','kemeja','u','#f4f4f2',{style:'Formal'}),
+ S('04','Polo hijau botol','polo','u','#1e4b3d'),
+ S('05','Kemeja oxford biru','kemeja','u','#a7c1dd'),
+ S('06','Kemeja putih','kemeja','u','#f4f4f2'),
  S('07','Flanel merah','kemeja','u','#a2342c',{c2:'#20242f',pat:'plaid'}),
- S('08','Batik kawung','batik','u','#3a2318',{c2:'#d6a557',pat:'kawung',style:'Tradisional'}),
+ S('08','Batik kawung','batik','u','#3a2318',{c2:'#d6a557',pat:'kawung'}),
  S('09','Kemeja pantai','kemeja-pendek','u','#0f7075',{c2:'#f1e2c3',pat:'leaf'}),
  S('10','Sweater oat','sweater','u','#cbb48e'),
- S('11','Hoodie abu','hoodie','u','#8f9298',{style:'Sport'}),
- S('12','Tank top sage','tanktop','u','#9fae93',{style:'Sport'}),
- S('13','Blus satin sampanye','blus','f','#dcc2a5',{style:'Pesta'}),
+ S('11','Hoodie abu','hoodie','u','#8f9298'),
+ S('12','Tank top sage','tanktop','u','#9fae93'),
+ S('13','Blus satin sampanye','blus','f','#dcc2a5'),
  S('14','Kemeja kotak biru','kemeja','u','#2c3650',{c2:'#ece7e4',pat:'kotak'}),
  S('15','Kaos krem','kaos','u','#e9dfca'),
  S('21','Bomber hijau army','jaket','u','#495038'),
  S('22','Jaket denim','jaket','u','#4d6d97',{fab:'denim'}),
- S('23','Blazer navy','blazer','u','#252e46',{style:'Formal'}),
- S('24','Blazer linen bata','blazer','u','#b4654b',{fab:'linen',style:'Smart casual'}),
- S('26','Blazer hitam','blazer','u','#202128',{style:'Formal'}),
+ S('23','Blazer navy','blazer','u','#252e46'),
+ S('24','Blazer linen bata','blazer','u','#b4654b',{fab:'linen'}),
+ S('26','Blazer hitam','blazer','u','#202128'),
  S('25','Kardigan biru','kardigan','u','#88aac5'),
  S('31','Jeans biru','jeans','u','#41618c'),
  S('32','Jeans hitam slim','jeans','u','#27292e',{tpl:'slim'}),
- S('33','Chino khaki','chino','u','#b6976a',{style:'Smart casual'}),
- S('34','Celana formal arang','formal','u','#3b3d43',{style:'Formal'}),
- S('35','Jogger abu tua','jogger','u','#5f6268',{style:'Sport'}),
+ S('33','Chino khaki','chino','u','#b6976a'),
+ S('34','Celana formal arang','formal','u','#3b3d43'),
+ S('35','Jogger abu tua','jogger','u','#5f6268'),
  S('36','Celana linen lebar','kulot','u','#e3dccd'),
  S('37','Celana pendek navy','pendek','u','#2a3553'),
  S('38','Jeans biru muda','jeans','u','#86a7c6'),
  S('41','Rok mini denim','rok-mini','f','#5b7fa9'),
- S('42','Rok satin marun','rok-midi','f','#7a3444',{style:'Pesta'}),
+ S('42','Rok satin marun','rok-midi','f','#7a3444'),
  S('43','Rok panjang zaitun','rok-panjang','f','#5c6446'),
- S('44','Rok span hitam','rok-span','f','#29292d',{style:'Formal'}),
- S('51','Dress merah','dress','f','#bf3a36',{style:'Pesta'}),
- S('52','Dress bunga','dress','f','#f0e9da',{c2:'#c94f6d',pat:'floral'}),
- S('53','Gamis tosca','gamis','f','#5b8b88'),
- S('61','Sneakers putih','sneakers','u','#f2f1ee'),
- S('62','Sneakers merah','sneakers','u','#b5352e',{style:'Sport'}),
- S('63','Boots cokelat','boots','u','#6b4128'),
- S('64','Loafers marun','loafers','u','#4d1f1d',{style:'Formal'}),
- S('65','Sandal hitam','sandal','u','#242326'),
- S('66','Heels nude','heels','f','#d3a488',{style:'Pesta'}),
- S('67','Sneakers hitam','sneakers','u','#1c1c1f',{sol:'#26262a'}),
- S('71','Topi hitam','topi','u','#232225'),
- S('72','Topi krem','topi','u','#d8c7a6'),
- S('73','Hijab mawar','hijab','f','#c99a98'),
- S('74','Hijab abu','hijab','f','#9b9a9c'),
- S('81','Kacamata hitam','kacamata','u','#1c1b1d'),
- S('80','Kacamata bening hitam','kacabaca','u','#17171a'),
- S('82','Kacamata emas','kacamata','u','#b98a3e'),
- S('91','Tas kulit cokelat','tas','u','#8a5430'),
- S('92','Tas hitam','tas','u','#262428'),
+ S('44','Rok span hitam','rok-span','f','#29292d'),
 ];
-export const PRESET={m:{baju:'b-14',celana:'b-38',sepatu:'b-67'},f:{baju:'b-01',luaran:'b-22',celana:'b-32',sepatu:'b-61'}};
-export const PAPER=[['Studio','#ebebea'],['Flamingo','#ec8b78'],['Laguna','#2f7d84'],['Kunyit','#dfa43a'],['Kapur','#d9cfc1'],['Arang','#2c2b2e']];
-export const SKIN=['#f1cdb0','#e0ae88','#c98f66','#9a6645','#6a4230'];
-export const HAIRC=['#1f1917','#3b2519','#6b4427','#9a6a3a','#8b8786','#7a2a24'];
-export const HAIR={m:[['hair4','Samping pendek'],['m1','Jambul samping'],['m2','Kuncir belakang'],['m3','Undercut'],['hair1','Belah samping'],['hair2','Cepak'],['hair3','Bergelombang']],f:[['f1','Cepol keriting'],['f2','Kuncir tinggi'],['f3','Kuncir pendek'],['hair1','Panjang'],['hair2','Sanggul'],['hair3','Bob']]};
-
-export const FACES={m:['m1','m2','m3'],f:['f1','f2','f3']};
